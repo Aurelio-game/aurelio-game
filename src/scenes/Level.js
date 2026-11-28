@@ -11,7 +11,7 @@ export class Level extends Phaser.Scene {
     this.elapsed = 0; this.distance = 0; this.bonus = 0; this.lives = 3;
     this.effects = {}; this.hurtMs = 0; this.spawnMs = 600;
     this.friendsFound = []; this.beaten = []; this.nextFriendAt = 9000; this.lastFriend = null;
-    this.boss = null; this.nextBossAt = BOSS.firstAt;
+    this.boss = null; this.nextBossAt = BOSS.firstAt; this.bossLine = null; this.ticketPunch = false;
     this.frozen = false; this.ended = false;
     this.camparino = false; // diventa true solo dopo aver battuto Antonio in QUESTA partita: spritz -> camparini
 
@@ -22,6 +22,8 @@ export class Level extends Phaser.Scene {
     this.player.body.setSize(12, 20).setOffset(3, 4);
     this.racket = this.add.image(0, 0, 'racchetta').setScale(1.6).setDepth(6).setVisible(false);
     this.mic = this.add.image(0, 0, 'microfono').setScale(1.4).setDepth(6).setVisible(false);
+    this.ticket = this.add.image(0, 0, 'biglietto').setScale(1.4).setDepth(6).setVisible(false); // biglietto della metro (c'è la Maggipinto)
+    this.dimK = 0; // quanto è oscurato lo scenario (0-1) mentre c'è la Maggipinto
     this.waveMs = 0; this.shoutMs = 0; this.shoutIdx = 0;
     this.crutches = this.add.image(0, 0, 'stampelle').setScale(2).setDepth(4).setVisible(false);
     this.donkey = this.add.image(0, 0, 'asino').setScale(3).setDepth(6).setVisible(false);
@@ -98,9 +100,8 @@ export class Level extends Phaser.Scene {
     // Comparsa oggetti
     this.spawnMs -= dt;
     if (this.spawnMs <= 0) {
-      this.spawnRandom(fall);
-      const base = Math.max(450, 950 - this.elapsed / 1000 * 9);
-      this.spawnMs = this.boss ? base * 1.8 : base;
+      if (this.boss && !this.boss.leaving) { this.spawnRandom(fall, BOSS.weights); this.spawnMs = BOSS.spawnEvery; }
+      else { this.spawnRandom(fall); this.spawnMs = Math.max(450, 950 - this.elapsed / 1000 * 9); }
     }
     if (this.elapsed >= this.nextFriendAt && !this.items.getChildren().some(i => i.kind === 'friend')) {
       this.spawnFriend(fall);
@@ -108,6 +109,7 @@ export class Level extends Phaser.Scene {
     }
     if (!this.boss && this.elapsed >= this.nextBossAt) this.startBoss();
     if (this.boss) this.updateBoss(t, dt, fall);
+    this.updateDim(dt);
 
     // Pulizia oggetti usciti dallo schermo (+ puzza della pizza animata)
     const stink = Math.floor(this.elapsed / 260) % 2 ? 'pizza_b' : 'pizza';
@@ -171,6 +173,13 @@ export class Level extends Phaser.Scene {
     if (this.effects.padel) this.racket.setPosition(p.x + 20, p.y - 10).setAngle(Math.sin(this.elapsed / 80) * 25);
     this.mic.setVisible(!!this.effects.karaoke);
     if (this.effects.karaoke) this.mic.setPosition(p.x - 16, p.y - 6).setAngle(-20 + Math.sin(this.elapsed / 90) * 10);
+    // Maggipinto in giro: Aurelio tiene pronto il biglietto della metro
+    const tk = !!(this.boss && !this.boss.leaving);
+    this.ticket.setVisible(tk);
+    if (tk) {
+      const side = this.effects.karaoke ? 1 : -1;
+      if (!this.ticketPunch) this.ticket.setPosition(p.x + side * 17, p.y + 2 + Math.sin(this.elapsed / 200) * 1.5).setAngle(side * 15);
+    }
 
     // Lampeggio quando colpito / invincibile
     if (this.hurtMs > 0) { this.hurtMs -= dt; p.setAlpha(Math.floor(this.hurtMs / 80) % 2 ? 0.3 : 1); }
@@ -198,8 +207,8 @@ export class Level extends Phaser.Scene {
   }
 
   // ---------- comparsa ----------
-  spawnRandom(fall) {
-    const entries = Object.entries(SPAWN_WEIGHTS);
+  spawnRandom(fall, weights = SPAWN_WEIGHTS) {
+    const entries = Object.entries(weights);
     let r = Math.random() * entries.reduce((s, [, w]) => s + w, 0);
     let kind = entries[0][0];
     for (const [k, w] of entries) { if ((r -= w) < 0) { kind = k; break; } }
@@ -209,6 +218,7 @@ export class Level extends Phaser.Scene {
     it.setVelocityY(fall * Phaser.Math.FloatBetween(0.9, 1.1));
     if (kind === 'pizza') it.body.setSize(12, 12).setOffset(1, 9); // la puzza non conta come ostacolo
     if (kind === 'asino') it.body.setSize(18, 10).setOffset(2, 4);
+    if (kind === 'metro') it.body.setSize(12, 12).setOffset(1, 1);   // conta il cartello, non il palo
     if (BOOSTERS[kind]?.aura) this.addAura(it, tex, BOOSTERS[kind].aura);
   }
 
@@ -320,6 +330,26 @@ export class Level extends Phaser.Scene {
       this.addBonus(100); sfx.friend();
       if (FRIENDS[f].scene) this.startMini(f);
       else this.showFriendBanner(f); // mini-gioco non ancora pronto: per ora vale come battuto
+      return;
+    }
+
+    if (k === 'metro') {   // fermata della metro: Aurelio timbra e scappa, la Maggipinto perde un cuore
+      it.destroy();
+      if (!this.boss || this.boss.leaving) return;
+      this.addBonus(BOSS.metroPoints); sfx.coin();
+      this.floatText(this.player.x, this.player.y - 40, BOSS.metroLabel, '#f4d03f');
+      this.punchTicket();
+      this.bossHit();
+      return;
+    }
+
+    if (k === 'focaccia' || k === 'panzerotto') {   // Aurelio non resiste: la Maggipinto recupera un cuore
+      it.destroy();
+      sfx.pick();
+      this.floatText(it.x, it.y, BOSS.foodLabel[k], '#f08a24');
+      if (!this.boss || this.boss.leaving) return;
+      this.bossSay(BOSS.foodLine, true);
+      if (this.boss.lives < BOSS.lives) { this.boss.lives++; this.refreshBossHearts(true); }
       return;
     }
 
@@ -500,45 +530,98 @@ export class Level extends Phaser.Scene {
   // ---------- boss: Maggipinto ----------
   startBoss() {
     const b = this.add.image(W / 2, -40, 'maggipinto').setScale(3).setDepth(4);
-    this.boss = b; b.left = BOSS.duration; b.throwMs = 1400; b.leaving = false;
+    this.boss = b; b.time = 0; b.throwMs = 1400; b.talkMs = BOSS.talkEvery; b.leaving = false;
+    b.lives = BOSS.lives; b.talkIdx = Math.floor(Math.random() * BOSS.talkLines.length);
+    b.hearts = [];
+    for (let i = 0; i < BOSS.lives; i++) b.hearts.push(this.add.image(0, -40, 'cuore').setScale(1.2).setDepth(5));
     sfx.boss();
     this.tweens.add({ targets: b, y: 78, duration: 1100, ease: 'Bounce.out' });
     this.bossSay(pick(BOSS.enterLines));
+    this.refreshBossHearts();
+    // Aurelio tira fuori il biglietto della metro
+    this.time.delayedCall(700, () => { if (this.boss === b && !b.leaving) this.floatText(this.player.x, this.player.y - 40, 'BIGLIETTO PRONTO!', '#bfe3f0'); });
   }
 
-  bossSay(s) {
+  bossSay(s, force) {
     if (!this.boss) return;
-    const t = txt(this, W / 2, 140, s, 8, '#ff9ecb').setDepth(25);
-    this.tweens.add({ targets: t, alpha: 0, delay: 1400, duration: 400, onComplete: () => t.destroy() });
+    if (this.bossLine) { if (!force && this.bossLine.active && this.bossLine.alpha > 0.5) return; this.bossLine.destroy(); }
+    const t = txt(this, W / 2, 146, s, 8, '#ff9ecb').setDepth(25);
+    this.bossLine = t;
+    this.tweens.add({ targets: t, alpha: 0, delay: 1600, duration: 400, onComplete: () => t.destroy() });
+  }
+
+  // cuori della Maggipinto: pieni = vite rimaste
+  refreshBossHearts(gain) {
+    const b = this.boss; if (!b) return;
+    b.hearts.forEach((h, i) => {
+      const full = i < b.lives;
+      h.setTint(full ? 0xffffff : 0x3a3346).setAlpha(full ? 1 : 0.7);
+      if (gain && i === b.lives - 1) this.tweens.add({ targets: h, scale: 2.2, duration: 150, yoyo: true });
+    });
+  }
+
+  // la Maggipinto perde un cuore (fermata della metro o invito rispedito con la racchetta)
+  bossHit() {
+    const b = this.boss; if (!b || b.leaving) return;
+    b.lives--;
+    const h = b.hearts[b.lives];
+    if (h) this.tweens.add({ targets: h, scale: 2.4, duration: 120, yoyo: true });
+    this.refreshBossHearts();
+    b.setTint(0xff9999); this.time.delayedCall(180, () => b.active && b.clearTint());
+    if (b.lives <= 0) {
+      this.addBonus(BOSS.winPoints);
+      this.floatText(b.x, b.y + 50, '+' + BOSS.winPoints + ' TORNA A CASA!', '#f4d03f');
+      this.bossSay(pick(BOSS.leaveLines), true);
+      this.endBoss();
+    }
+  }
+
+  punchTicket() {
+    const tk = this.ticket; this.ticketPunch = true;
+    this.tweens.add({ targets: tk, scale: 2.2, angle: 0, duration: 110, yoyo: true, onComplete: () => { tk.setScale(1.4); this.ticketPunch = false; } });
+  }
+
+  // scenario oscurato mentre c'è la Maggipinto
+  updateDim(dt) {
+    const target = this.boss && !this.boss.leaving ? 1 : 0;
+    if (this.dimK === target) return;
+    this.dimK = target > this.dimK ? Math.min(1, this.dimK + dt / 600) : Math.max(0, this.dimK - dt / 600);
+    const c = Phaser.Display.Color.Interpolate.ColorWithColor(
+      Phaser.Display.Color.ValueToColor(0xffffff), Phaser.Display.Color.ValueToColor(BOSS.dim), 100, this.dimK * 100);
+    this.bg.setTint(Phaser.Display.Color.GetColor(c.r, c.g, c.b));
   }
 
   updateBoss(t, dt, fall) {
     const b = this.boss;
+    b.hearts.forEach((h, i) => h.setPosition(b.x + (i - (BOSS.lives - 1) / 2) * 11, b.y + 32));
     if (b.leaving) return;
     b.x = W / 2 + Math.sin(this.elapsed / 650) * 80;
-    b.left -= dt; b.throwMs -= dt;
+    b.time += dt; b.throwMs -= dt; b.talkMs -= dt;
     if (b.throwMs <= 0 && b.y > 60) {
       b.throwMs = BOSS.throwEvery;
       const it = this.items.create(b.x, b.y + 30, 'invito').setScale(2);
       it.kind = 'invito';
       it.setVelocity((this.player.x - b.x) * 0.35, 150 + fall * 0.35);
     }
-    // Inviti rimandati indietro con la racchetta
-    for (const it of this.items.getChildren()) {
+    if (b.talkMs <= 0) { b.talkMs = BOSS.talkEvery; this.bossSay(BOSS.talkLines[b.talkIdx++ % BOSS.talkLines.length]); }
+    // Inviti rimandati indietro con la racchetta: le tolgono un cuore
+    for (const it of [...this.items.getChildren()]) {
       if (it.reflected && Phaser.Math.Distance.Between(it.x, it.y, b.x, b.y) < 30) {
         it.destroy();
-        this.addBonus(200);
-        this.floatText(b.x, b.y + 40, '+200 TORNA A CASA!', '#f4d03f');
-        this.endBoss();
-        return;
+        this.addBonus(BOSS.metroPoints);
+        this.floatText(b.x, b.y + 50, 'RISPEDITO!', '#f4d03f');
+        this.bossHit();
+        if (b.leaving) return;
       }
     }
-    if (b.left <= 0) { this.bossSay(pick(BOSS.leaveLines)); this.endBoss(); }
+    if (b.time >= BOSS.maxMs) { this.bossSay(pick(BOSS.leaveLines), true); this.endBoss(); }
   }
 
   endBoss() {
     const b = this.boss; b.leaving = true;
-    this.tweens.add({ targets: b, y: -60, duration: 700, ease: 'Back.in', onComplete: () => { b.destroy(); this.boss = null; } });
+    // via le fermate della metro e il cibo rimasti per terra
+    for (const it of [...this.items.getChildren()]) if (['metro', 'focaccia', 'panzerotto'].includes(it.kind)) it.destroy();
+    this.tweens.add({ targets: [b, ...b.hearts], y: -60, duration: 700, ease: 'Back.in', onComplete: () => { b.hearts.forEach(h => h.destroy()); b.destroy(); this.boss = null; } });
     this.nextBossAt = this.elapsed + BOSS.every;
   }
 

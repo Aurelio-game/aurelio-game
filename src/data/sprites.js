@@ -1399,5 +1399,55 @@ export const SPRITES = {
     "...sss...sss..",
     "...sss...sss..",
     "..ssss...ssss."
+  ],
+  "focaccia": [
+    "....NNNNNN....",
+    "..NNttttttNN..",
+    ".NttzttttTttN.",
+    ".NtttttzttttN.",
+    "NtTttttttttztN",
+    "NttttzttTttttN",
+    "NtzttttttttttN",
+    "NttttTttzttTtN",
+    "NttTtttttttttN",
+    ".NtttzttTtztN.",
+    ".NttttttttttN.",
+    "..NNttztttNN..",
+    "....NNNNNN...."
+  ],
+  "panzerotto": [
+    "....NNNNNN....",
+    "..NNttttttNN..",
+    ".NttttttttttN.",
+    "NttttttttttttN",
+    "NtttttttttttMN",
+    "MNMNMNMNMNMNMN",
+    ".MMMMMMMMMMMM."
+  ],
+  "metro": [
+    "CCCCCCCCCCCC",
+    "CCCCCCCCCCCC",
+    "CWWCCCCCCWWC",
+    "CWWWCCCCWWWC",
+    "CWWWWCCWWWWC",
+    "CWWCWWWWCWWC",
+    "CWWCCWWCCWWC",
+    "CWWCCCCCCWWC",
+    "CWWCCCCCCWWC",
+    "CCCCCCCCCCCC",
+    "CCCCCCCCCCCC",
+    ".....xx.....",
+    ".....xx.....",
+    ".....xx.....",
+    "....xxxx...."
+  ],
+  "biglietto": [
+    "wwwwwwwwwww",
+    "wCwwwCwwwqw",
+    "wCCwCCwwwww",
+    "wCwCwCwwqww",
+    "wCwwwCwwwww",
+    "KKKKKKKKKKK",
+    "wwwwwwwwwww"
   ]
 };

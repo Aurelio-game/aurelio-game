@@ -52,15 +52,29 @@ export const SPAWN_WEIGHTS = {
   spritz: 7, birra: 7, racchetta: 1.5, microfono: 1.5 // super-poteri dimezzati (28/11)
 };
 
-// Maggipinto: il boss che non esce mai di casa
+// Maggipinto: il boss che non esce mai di casa. Ha 4 vite (cuori): se ne va solo quando le finisce.
+// Mentre c'è lei lo scenario si oscura e Aurelio tiene in mano il biglietto della metro.
 export const BOSS = {
   firstAt: 35000,     // ms dall'inizio
-  every: 60000,       // ogni quanto torna
-  duration: 15000,    // quanto resta
-  throwEvery: 900,    // ogni quanto lancia un invito
+  every: 60000,       // ogni quanto torna (dopo che se n'è andata)
+  lives: 4,           // cuori della Maggipinto
+  maxMs: 45000,       // sicurezza: se dopo tanto è ancora lì, si stufa e se ne va lo stesso (senza premio)
+  throwEvery: 1300,   // ogni quanto lancia un invito (casetta)
+  spawnEvery: 750,    // ogni quanto cade un oggetto per terra mentre c'è lei
+  talkEvery: 3800,    // ogni quanto dice una delle sue frasi
+  dim: 0x6e6a90,      // quanto si oscura lo scenario (tinta della strada)
+  // cosa cade per terra mentre c'è lei (pesi relativi). In 10 s cadono ~13 oggetti:
+  // ~5 pizze, ~3,5 metro, ~3,5 tra focacce e panzerotti, ~1 super-potere.
+  weights: { pizza: 38, metro: 26, focaccia: 14, panzerotto: 14, racchetta: 4, microfono: 4 },
+  metroPoints: 50,    // ogni fermata della metro presa
+  winPoints: 200,     // quando le finiscono i cuori
   enterLines: ['VIENI DA ME?', 'STASERA RESTIAMO A CASA', 'FUORI FA FREDDO...'],
+  talkLines: ['VIENI DA ME?', 'STASERA RESTIAMO A CASA', 'FUORI FA FREDDO...', 'FACCIO LA FOCACCIA\nA CASA', 'GIOCHI DI SOCIETÀ\nDA ME?'],
+  foodLine: 'ALLORA VEDI CHE\nVUOI VENIRE!',     // Aurelio prende focaccia o panzerotto: +1 cuore a lei
+  foodLabel: { focaccia: 'FOCACCIA BARESE!', panzerotto: 'PANZEROTTO!' },
+  metroLabel: 'BIGLIETTO TIMBRATO!',
   hitLines: ['SUL DIVANO...', 'UN ALTRO EPISODIO?', 'ORDINIAMO?'],
-  leaveLines: ['VABBE\', IO RESTO A CASA']
+  leaveLines: ["VABBE', IO RESTO A CASA"]
 };
 
 // Mini-gioco Montagna (Javier)
@@ -191,21 +205,21 @@ export const PORTAFOGLIO = {
 // Fuori dal Cheers Pub: Aurelio deve finire la pinta brindando con Francesco
 // prima che arrivino Giorgio e Caiman (sono loro il conto alla rovescia).
 export const CHEERS = {
-  arriveMs: 40000,        // dopo quanto Giorgio e Caiman arrivano al tavolo
-  penaltyPresto: 1200,    // premi troppo presto ("AURI, FAMMI FINIRE."): arrivano prima di tanto (ms)
-  penaltyAscolto: 1500,   // tieni premuto dopo il sorso ("MI STAI ASCOLTANDO?")
-  cooldownPresto: 700,    // tra due penalità "troppo presto" (contro chi tocca a raffica)
-  graziaMs: 300,          // tolleranza per lasciare quando Francesco abbassa il bicchiere
+  arriveMs: 52000,        // dopo quanto Giorgio e Caiman arrivano al tavolo (se non sbagli mai)
+  // ERRORI: ogni errore (cin troppo presto, in ritardo o mancato, lasciare a metà, tenere premuto
+  // dopo il sorso) li fa avvicinare di un balzo; al terzo errore arrivano subito = perso.
+  maxErrori: 3,
+  hopMs: 1500,            // di quanto si avvicinano a ogni errore (ms "regalati")
+  cooldownPresto: 700,    // tra due errori "troppo presto" (contro chi tocca a raffica)
+  graziaMs: 400,          // tolleranza per lasciare quando Francesco abbassa il bicchiere
   abbassaMs: 400,         // Francesco abbassa il bicchiere dopo aver bevuto
-  // PENALITÀ "BICCHIERE GIÙ": per tanto tempo Aurelio non può bere né brindare.
-  // Scatta se sbagli il cin (troppo presto, in ritardo o non premi proprio)
-  // e se lasci prima che Francesco abbia finito di bere.
+  // PENALITÀ "BICCHIERE GIÙ": dopo ogni errore, per tanto tempo Aurelio non può bere né brindare.
   bloccoMs: 2000,
   // finestre del "cin" rispetto al contatto dei bicchieri (ms prima / dopo)
   finestra:  { perfetto: 90,  primaBuono: 220, dopoBuono: 180 },
   tutorial:  { perfetto: 140, primaBuono: 380, dopoBuono: 300 },  // primo brindisi, più generoso
   // quanta birra (su 100) si beve tenendo premuto per tutto il sorso; il brindisi doppio vale metà
-  sorso: { perfetto: 24, buono: 16 },
+  sorso: { perfetto: 22, buono: 18 },
   // la sequenza dei brindisi (fissa, niente casualità)
   //   talk = Francesco parla; fake = alza il bicchiere in verticale (FINTA);
   //   toast = brindisi vero: reach = il bicchiere va in orizzontale verso Aurelio, drink = sorso
@@ -216,7 +230,7 @@ export const CHEERS = {
     { fake: 1400 },
     { talk: 1200 },
     { toast: true, reach: 650, drink: 1800 },
-    { talk: 2200, say: 'ERA IL CUVVY!' },
+    { talk: 2200, say: 'STO WEEKEND\nVADO A VOGUERA' },
     { fake: 1200 },
     { toast: true, reach: 600, drink: 900, half: true, say: 'A JAVI!' },
     { talk: 700, say: '...E A LOLLO,\nSENNÒ SI OFFENDE!' },
@@ -227,12 +241,19 @@ export const CHEERS = {
     { fake: 1300 },
     { talk: 800 },
     { toast: true, reach: 450, drink: 1600 },
-    { talk: 1600, say: "HO CONOSCIUTO UNA TIPA\nL'ALTRO GIORNO..." },
-    { toast: true, reach: 450, drink: 1500 }
+    { talk: 1600, say: 'SE CIAO CUMBÉ!' },
+    { toast: true, reach: 450, drink: 1500 },
+    { talk: 1500, say: 'ERA IL CUVVY!' },
+    { fake: 1100 },
+    { toast: true, reach: 450, drink: 1400 },
+    { talk: 1200, say: "HO CONOSCIUTO UNA TIPA\nL'ALTRO GIORNO..." },
+    { toast: true, reach: 420, drink: 1400 },
+    { talk: 1000, say: 'STO WEEKEND\nVADO A VOGUERA' },
+    { toast: true, reach: 420, drink: 1400 }
   ],
   // dopo l'ultimo brindisi Francesco continua a chiacchierare (niente più brindisi)
   filler: [
-    { talk: 1400, say: 'JAUVI!' },
+    { talk: 1400, say: 'SE CIAO CUMBÉ!' },
     { fake: 1200 },
     { talk: 1600, say: 'DOVREMMO FARE\nUN PAINTBALL' },
     { fake: 1200 }

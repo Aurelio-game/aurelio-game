@@ -48,7 +48,7 @@ export class MiniCheers extends Phaser.Scene {
     this.mouthMs = 0; this.sipMs = 0; this.fShake = 0; this.aLean = 0;
     this.bubbles = {};
     this.beatLen = 0; this.walkP = undefined; this.walkT = 0; this.keepFriendTint = false;
-    this.blockMs = 0; this.fOverride = null; this.fTalkMs = 0; this.meetMs = 0; this.canLeave = false; this.win_ = false; this.fPh = null; this.rate = 0; this.credit = 0;
+    this.errori = 0; this.toastBlocked = false; this.blockMs = 0; this.fOverride = null; this.fTalkMs = 0; this.meetMs = 0; this.canLeave = false; this.win_ = false; this.fPh = null; this.rate = 0; this.credit = 0;
 
     this.drawScene();
 
@@ -73,6 +73,11 @@ export class MiniCheers extends Phaser.Scene {
     // HUD essenziale
     this.add.rectangle(W / 2, 12, W, 24, 0x1a1423, 0.75).setDepth(20);
     txt(this, W / 2, 12, "L'ULTIMA PRIMA CHE ARRIVINO", 7, '#f4d03f').setDepth(21);
+    // errori: 3 caselle, al terzo errore arrivano Giorgio e Caiman
+    this.add.rectangle(W / 2, 33, 118, 16, 0x1a1423, 0.75).setDepth(20);
+    txt(this, W / 2 - 22, 33, 'ERRORI', 6, '#c8b49a').setDepth(21);
+    this.errG = this.add.graphics().setDepth(21);
+    this.drawErrori();
 
     // ---- input: un solo tasto (tocco, mouse o barra spaziatrice) ----
     this.input.on('pointerdown', () => this.down());
@@ -247,7 +252,7 @@ export class MiniCheers extends Phaser.Scene {
     g.add(txt(this, W / 2, H / 2 - 18, f.name, 14, '#f4d03f'));
     g.add(txt(this, W / 2, H / 2 + 6, '"' + f.line + '"', 8, '#ffffff'));
     g.add(txt(this, W / 2, H / 2 + 40, "FINISCI L'ULTIMA BIRRA\nPRIMA CHE ARRIVINO\nGIORGIO E CAIMAN", 7, '#bfe3f0'));
-    g.add(txt(this, W / 2, H / 2 + 76, 'CIN SBAGLIATO = BICCHIERE GIÙ', 6, '#ff9ecb'));
+    g.add(txt(this, W / 2, H / 2 + 76, 'AL TERZO ERRORE\nARRIVANO SUBITO!', 6, '#ff9ecb'));
     const go = txt(this, W / 2, H / 2 + 100, 'TOCCA PER PARTIRE', 7, '#f08a24');
     g.add(go);
     this.tweens.add({ targets: go, alpha: 0.2, duration: 450, yoyo: true, repeat: -1 });
@@ -302,9 +307,42 @@ export class MiniCheers extends Phaser.Scene {
     this.blockMs = C.bloccoMs; this.aState = 'blocked'; this.holdBar = 1;
   }
 
+  // caselle degli errori in alto
+  drawErrori() {
+    const g = this.errG; g.clear();
+    for (let i = 0; i < C.maxErrori; i++) {
+      const x = W / 2 + 6 + i * 14, y = 33;
+      g.fillStyle(0x3a3346).fillRect(x - 5, y - 5, 10, 10);
+      if (i < this.errori) {
+        g.lineStyle(2, 0xff6b5b).lineBetween(x - 3, y - 3, x + 3, y + 3).lineBetween(x - 3, y + 3, x + 3, y - 3);
+      }
+    }
+  }
+
+  // Ogni errore: Giorgio e Caiman fanno un balzo avanti; al terzo arrivano subito
+  errore() {
+    if (this.phase !== 'play') return;
+    this.errori++; this.penalty += C.hopMs; this.drawErrori();
+    this.cameras.main.shake(120, 0.006);
+    if (this.errori >= C.maxErrori) { this.rushLose(); return; }
+    this.say('giorgio', '!', 600);
+  }
+
+  // terzo errore: arrivano di corsa al tavolo
+  rushLose() {
+    this.phase = 'end'; this.holding = false; sfx.near();
+    this.fOverride = { ph: 'talk', pose: { ...F_REST }, lean: 0 };
+    if (this.aState !== 'gone') this.aState = 'idle';
+    this.blockMs = 0;
+    const lbl = txt(this, W / 2, 180, 'TERZO ERRORE!', 10, '#ff6b5b').setDepth(30);
+    this.tweens.add({ targets: lbl, alpha: 0, delay: 900, duration: 400, onComplete: () => lbl.destroy() });
+    this.walkP = this.progress();
+    this.tweens.add({ targets: this, walkP: 1, duration: 900, ease: 'Quad.in', onComplete: () => this.lose() });
+  }
+
   // cin sbagliato: in ritardo o mai premuto
   sbagliato(label) {
-    this.blocca(); sfx.hit(); this.fShake = 300;
+    this.blocca(); sfx.hit(); this.fShake = 300; this.errore();
     const t = txt(this, TABLE_X, 266, label, 8, '#ff6b5b').setDepth(25);
     this.tweens.add({ targets: t, y: 248, alpha: 0, delay: 300, duration: 450, onComplete: () => t.destroy() });
     this.say('francesco', C.mancatoLine, 1300);
@@ -312,7 +350,7 @@ export class MiniCheers extends Phaser.Scene {
 
   // lasciato a metà sorso
   lasciato() {
-    this.blocca(); sfx.hit(); this.fShake = 300;
+    this.blocca(); sfx.hit(); this.fShake = 300; this.errore();
     this.say('francesco', C.metaLine, 1400);
   }
 
@@ -320,11 +358,11 @@ export class MiniCheers extends Phaser.Scene {
   presto() {
     if (this.t - this.lastPresto < C.cooldownPresto) return;
     this.lastPresto = this.t;
-    this.penalty += C.penaltyPresto;
     this.aState = 'early'; this.earlyMs = 260; this.blockAfterEarly = true;
     this.fShake = 300;
     sfx.hit();
     this.say('francesco', C.prestoLine, 1100);
+    this.errore();
   }
 
   // Cin! (perfetto / buono / tardi). credit = ms di sorso già "maturati" se premuto subito dopo il contatto
@@ -363,7 +401,9 @@ export class MiniCheers extends Phaser.Scene {
   // ================= SEQUENZA DEI BRINDISI =================
   nextBeat() {
     // il brindisi appena finito è passato senza cin (e non eri già col bicchiere giù): cin mancato
-    if (this.phase === 'play' && this.beat?.toast && !this.toastUsed && this.blockMs <= 0 && this.beatIdx >= 0) this.sbagliato('CIN MANCATO!');
+    // (non conta se il bicchiere era giù durante il brindisi: un errore non ne fa scattare un altro)
+    if (this.phase === 'play' && this.beat?.toast && !this.toastUsed && !this.toastBlocked && this.blockMs <= 0 && this.beatIdx >= 0) this.sbagliato('CIN MANCATO!');
+    this.toastBlocked = false;
     this.beatIdx++;
     if (this.beatIdx < C.beats.length) this.beat = C.beats[this.beatIdx];
     else this.beat = C.filler[this.fillerIdx++ % C.filler.length];
@@ -409,13 +449,16 @@ export class MiniCheers extends Phaser.Scene {
 
   updatePlay(dt) {
     this.t += dt;
-    while (this.t - this.beatStart >= this.beatLen) this.nextBeat();
+    while (this.phase === 'play' && this.t - this.beatStart >= this.beatLen) this.nextBeat();
+    if (this.phase !== 'play') return;
     const lt = this.t - this.beatStart;
     const fp = this.francescoPose(lt);
+    if (this.beat.toast && this.blockMs > 0) this.toastBlocked = true;
     this.fPh = fp;
 
     // contatto dei bicchieri (se Aurelio ha premuto un attimo prima)
     if (this.aState === 'reach' && fp.ph !== 'reach') this.clink();
+    if (this.phase !== 'play') return;
 
     // Aurelio beve solo mentre si tiene premuto E Francesco sta bevendo
     if (this.aState === 'drink') {
@@ -430,10 +473,12 @@ export class MiniCheers extends Phaser.Scene {
     if (this.aState === 'listen') {
       this.listenMs -= dt;
       if (this.listenMs <= 0) {
-        this.aState = 'idle'; this.penalty += C.penaltyAscolto; sfx.hit();
+        sfx.hit(); this.fShake = 300; this.blocca();
         this.say('francesco', C.ascoltoLine, 1400);
+        this.errore();
       }
     }
+    if (this.phase !== 'play') return;
     if (this.aState === 'early') { this.earlyMs -= dt; if (this.earlyMs <= 0) { this.aState = 'idle'; if (this.blockAfterEarly) { this.blockAfterEarly = false; this.blocca(); } } }
     if (this.blockMs > 0) {
       this.blockMs -= dt;
