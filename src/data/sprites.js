@@ -11,7 +11,8 @@ export const PALETTE = {
   "q": "#6e6a66", "Q": "#9a948c", "z": "#e23b2e", "Z": "#ffd27a", "t": "#d9893a", "T": "#3f7d3a", "u": "#2f5e2c",
   "C": "#d4142a", "D": "#7a0a18", "N": "#d9a520", "M": "#9a6a3a", "P": "#5e3a1c", "W": "#ffffff",
   "E": "#7a4a2e", "F": "#5c351f",
-  "O": "#c0607a", "Y": "#dcdce6"
+  "O": "#c0607a", "Y": "#dcdce6",
+  "X": "#8e2a3e", "U": "#5e1a2a"
 };
 
 export const SPRITES = {
@@ -1449,5 +1450,53 @@ export const SPRITES = {
     "wCwwwCwwwww",
     "KKKKKKKKKKK",
     "wwwwwwwwwww"
+  ],
+  "vitto": [
+    "....hhhhhhhh....",
+    "...hhhhhhHhhh...",
+    "..hhhhhhhhhhhh..",
+    "..hhhsssssshhh..",
+    "..hhsssssssshh..",
+    "..hhskksskkshh..",
+    "..hhsesssseshh..",
+    "..hhsssSSssshh..",
+    "..hhsRwwwwRshh..",
+    "..hhssRRRRsshh..",
+    "..hhhsssssshhh..",
+    "..hhhhsssshhhh..",
+    "..hhXXsNNsXXhh..",
+    ".hhXXXXXyXXXXhh.",
+    ".hhXXXXXXXXXXhh.",
+    "..hXXXXXXXXXXh..",
+    "...XXXXXXXXXX...",
+    "...UUUUUUUUUU...",
+    "....jjjjjjjj....",
+    "....jjj..jjj....",
+    "....jjj..jjj....",
+    "...www...www...."
+  ],
+  "robi": [
+    "....hhhhhhhh....",
+    "...KKKKKKKKKK...",
+    "..hKKKKKKKKKKh..",
+    "..hhsssssssshh..",
+    "..hhskksskkshh..",
+    "..hhsesssseshh..",
+    "..hNsssSSsssNh..",
+    "..hhssRRRRsshh..",
+    "...hssssssssh...",
+    "....hssssssh....",
+    "......ssss......",
+    "...KKKggggKKK...",
+    "..KKKKggggKKKK..",
+    "..KKKKKggKKKKK..",
+    "..KKKKKggKKKKK..",
+    "...KKKKggKKKK...",
+    "...KKKKKKKKKK...",
+    "....jjjjjjjj....",
+    "....jjjjjjjj....",
+    "....jjj..jjj....",
+    "....jjj..jjj....",
+    "...nnn...nnn...."
   ]
 };

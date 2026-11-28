@@ -287,6 +287,12 @@ export class MiniPortafoglio extends Phaser.Scene {
     this.world = this.add.container(0, -PIVOT_Y);
     this.rig.add(this.world);
     this.drawBoat();
+    // Vitto e Robi ballano la Macarena (corpo = sprite, braccia disegnate a ogni passo)
+    this.vitto = this.add.image(B.vittoX, DECK_Y, 'vitto').setScale(2).setOrigin(0.5, 1);
+    this.robi = this.add.image(B.robiX, DECK_Y, 'robi').setScale(2).setOrigin(0.5, 1);
+    this.gGirls = this.add.graphics();
+    this.girlStep = 0; this.girlMs = B.passoMs; this.girlWrong = false;
+    this.world.add([this.vitto, this.robi, this.gGirls]);
     this.caiman = this.add.image(B.caimanX, DECK_Y, 'caiman_costume').setScale(2).setOrigin(0.5, 1);
     this.ant = this.add.image(B.antonioX, DECK_Y, 'antonio_ballo1').setScale(2).setOrigin(0.5, 1);
     this.aur = this.add.image(B.aurelioX, DECK_Y, 'aurelio').setScale(2).setOrigin(0.5, 1);
@@ -469,7 +475,8 @@ export class MiniPortafoglio extends Phaser.Scene {
   renderBoat(dt) {
     const B = P.barca;
     // inquadratura: segue Aurelio (o Antonio quando corre via)
-    const fx = this.camFollow === 'antonio' ? this.ant.x : this.camFollow === 'both' ? (this.ant.x + this.aur.x) / 2 : this.aur.x;
+    const fx = this.camFollow === 'antonio' ? this.ant.x : this.camFollow === 'both' ? (this.ant.x + this.aur.x) / 2
+      : this.camFollow === 'ragazze' ? (B.vittoX - 24 + this.aur.x) / 2 : this.aur.x;
     const tx = Phaser.Math.Clamp(fx - W / 2, -70, B.lunghezza - W + 30);   // si vede anche il mare dietro la poppa (scia)
     this.camX += (tx - this.camX) * Math.min(1, dt / 160);
     this.world.x = -this.camX - W / 2;
@@ -504,6 +511,7 @@ export class MiniPortafoglio extends Phaser.Scene {
       if (this.danceMs <= 0) { this.danceMs = 320; this.frame = 3 - this.frame; this.ant.setTexture('antonio_ballo' + this.frame).setFlipX(this.frame === 2); }
       this.ant.y = DECK_Y - Math.abs(Math.sin(this.elapsed / 160)) * 3;
     }
+    this.updateGirls(dt);
     // braccio teso e bicchieri
     const g = this.gArms; g.clear();
     const side = this.dir || -1;
@@ -527,6 +535,62 @@ export class MiniPortafoglio extends Phaser.Scene {
       this.arrow.setText(ax < 6 ? '< ANTONIO' : 'ANTONIO >').setPosition(ax < 6 ? 42 : W - 42, DECK_Y - 92).setAlpha(0.6 + 0.4 * Math.sin(this.elapsed / 150));
     } else this.arrow.setAlpha(0);
     for (const [who, b] of Object.entries(this.bubbles)) this.placeBubble(who, b);
+  }
+
+  // ---------- Vitto e Robi: la Macarena ----------
+  // Pose delle braccia (rispetto alla spalla; d = -1 braccio destro, a sinistra dello schermo; +1 sinistro).
+  // [gomito, mano, palmo in su]
+  static POSE = {
+    giu:    [[2, 7], [3, 14]],
+    avanti: [[7, 1], [13, 3]],
+    su:     [[7, -1], [13, -4], true],
+    spalla: [[-2, 8], [-14, 1]],
+    testa:  [[8, -7], [-3, -14]],
+    fianco: [[1, 9], [-13, 13]],
+    sedere: [[7, 7], [5, 14]],
+    alto:   [[5, -8], [6, -17]]
+  };
+  // i 12 passi (braccio destro, braccio sinistro), poi due colpi d'anca e il salto ("EH, MACARENA!")
+  static PASSI = [
+    ['avanti', 'giu'], ['avanti', 'avanti'], ['su', 'avanti'], ['su', 'su'],
+    ['spalla', 'su'], ['spalla', 'spalla'], ['testa', 'spalla'], ['testa', 'testa'],
+    ['fianco', 'testa'], ['fianco', 'fianco'], ['sedere', 'fianco'], ['sedere', 'sedere'],
+    ['sedere', 'sedere'], ['sedere', 'sedere'], ['alto', 'alto']
+  ];
+
+  updateGirls(dt) {
+    if (!this.vitto) return;
+    const B = P.barca;
+    if (!this.girlWrong) {
+      this.girlMs -= dt;
+      if (this.girlMs <= 0) { this.girlMs += B.passoMs; this.girlStep = (this.girlStep + 1) % MiniPortafoglio.PASSI.length; }
+    }
+    // terzo passo sbagliato: alzano il palmo SINISTRO al posto del destro
+    const pose = this.girlWrong ? ['avanti', 'su'] : MiniPortafoglio.PASSI[this.girlStep];
+    const st = this.girlWrong ? -1 : this.girlStep;
+    const dx = st === 12 ? -2 : st === 13 ? 2 : 0;                       // colpi d'anca
+    const dy = st === 14 ? -6 * Math.sin(Math.min(1, 1 - this.girlMs / B.passoMs) * Math.PI) : 0;   // salto
+    const g = this.gGirls; g.clear();
+    [[this.vitto, B.vittoX, 0x8e2a3e, 0xeab38b, 0], [this.robi, B.robiX, 0x151515, 0xeab38b, 1]].forEach(([img, x0, sleeve, skin, i]) => {
+      const bob = st === 14 ? 0 : Math.abs(Math.sin((this.elapsed + i * 140) / 210)) * 1.5;
+      img.x = x0 + dx; img.y = DECK_Y + dy - bob;
+      const cx = img.x, sy = img.y - 21;
+      pose.forEach((name, k) => {
+        const d = k === 0 ? -1 : 1, [el, ha, up] = MiniPortafoglio.POSE[name];
+        const s = { x: cx + d * 8, y: sy }, e = { x: s.x + d * el[0], y: s.y + el[1] }, h = { x: s.x + d * ha[0], y: s.y + ha[1] };
+        g.lineStyle(6, 0x1a1423).lineBetween(s.x, s.y, e.x, e.y).lineBetween(e.x, e.y, h.x, h.y);
+        g.lineStyle(4, sleeve).lineBetween(s.x, s.y, e.x, e.y).lineBetween(e.x, e.y, h.x, h.y);
+        g.fillStyle(0x1a1423).fillRect(h.x - 3, h.y - 3, 6, 6);
+        g.fillStyle(skin).fillRect(h.x - 2, h.y - 2, 4, 4);
+        if (up) { g.fillStyle(0xf8d8bc).fillRect(h.x - 2, h.y - 2, 4, 2); }             // palmo in su
+        if (i === 1) { g.fillStyle(0xc0182a).fillRect(h.x - 2 + (d < 0 ? 0 : 3), h.y + 1, 1, 1); }   // smalto rosso di Robi
+      });
+      // mano sbagliata: un piccolo "!" rosso sopra
+      if (this.girlWrong && Math.floor(this.elapsed / 200) % 2) {
+        const [, ha] = MiniPortafoglio.POSE.su;
+        g.fillStyle(0xff3b2e).fillRect(cx + 8 + ha[0] - 1, sy + ha[1] - 12, 2, 5).fillRect(cx + 8 + ha[0] - 1, sy + ha[1] - 5, 2, 2);
+      }
+    });
   }
 
   // bicchiere con il Camparino che si inclina (tilt in px di dislivello tra i bordi)
@@ -584,24 +648,34 @@ export class MiniPortafoglio extends Phaser.Scene {
     this.resumeCalm = true; this.nextWave();
   }
 
-  // 1. LA MACARENA
+  // 1. LA MACARENA DI VITTO E ROBI: sbagliano il terzo passo (mano sinistra) e Antonio corre a correggerle
   gagMacarena() {
     const B = P.barca;
-    this.gagPhase(); this.camFollow = 'both';
+    this.gagPhase(); this.camFollow = 'ragazze';
     this.tweens.add({ targets: this, offer: 1, duration: 220 });
-    this.time.delayedCall(300, () => {
+    this.girlStep = 1; this.girlMs = B.passoMs;                                              // secondo passo...
+    this.time.delayedCall(260, () => { this.girlWrong = true; });                           // ...e al terzo alzano la mano sbagliata
+    this.time.delayedCall(700, () => {                                                       // Antonio se ne accorge
       this.antDance = false;
-      this.ant.setTexture('antonio_fianchi').setFlipX(false); sfx.pick();
-      this.tweens.add({ targets: this.ant, y: DECK_Y - 10, duration: 140, yoyo: true });      // saltello
+      this.ant.setTexture('antonio_fianchi').setFlipX(false).setY(DECK_Y);
+      this.bubble('ant', '!', 500, '#f4d03f', 12);
+      sfx.tone([880, 1175], 0.06, 'square', 0.05);
     });
-    this.time.delayedCall(620, () => {
-      this.ant.setTexture('antonio_retro');                                                  // quarto di giro: di spalle
-      this.tweens.add({ targets: this.ant, x: B.macarenaX, duration: 1100, ease: 'Sine.inOut' });
-      this.tweens.add({ targets: this.ant, y: DECK_Y - 6, duration: 140, yoyo: true, repeat: 3 });
+    this.time.delayedCall(1150, () => {                                                      // corre da loro
+      this.tweens.add({ targets: this, offer: 0, duration: 200 });
+      this.tweens.add({ targets: this.ant, x: B.macarenaX, duration: 750, ease: 'Sine.inOut' });
+      this.tweens.add({ targets: this.ant, y: DECK_Y - 5, duration: 110, yoyo: true, repeat: 2 });
     });
-    this.time.delayedCall(1100, () => this.bubble('ant', P.balloLines[0], 1500, '#ff9ecb'));
-    this.time.delayedCall(2300, () => { this.tweens.add({ targets: this, offer: 0, duration: 200 }); this.antDance = true; });
-    this.time.delayedCall(2600, () => this.gagEnd());
+    this.time.delayedCall(1950, () => {
+      this.bubble('ant', P.macarenaLines[0], 2600, '#ffffff', 7);
+      this.tweens.add({ targets: this.ant, y: DECK_Y - 4, duration: 120, yoyo: true, repeat: 3 });
+    });
+    this.time.delayedCall(4600, () => this.bubble('ant', P.macarenaLines[1], 1800, '#ff9ecb', 8));
+    this.time.delayedCall(5600, () => {                                                      // ripartono giuste dal terzo passo
+      this.girlWrong = false; this.girlStep = 2; this.girlMs = B.passoMs; sfx.pick();
+      this.antDance = true;
+    });
+    this.time.delayedCall(6300, () => this.gagEnd());
   }
 
   // 2. IL SAINT BARTH
