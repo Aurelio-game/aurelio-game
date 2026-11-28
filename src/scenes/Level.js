@@ -103,7 +103,8 @@ export class Level extends Phaser.Scene {
       if (this.boss && !this.boss.leaving) { this.spawnRandom(fall, BOSS.weights); this.spawnMs = BOSS.spawnEvery; }
       else { this.spawnRandom(fall); this.spawnMs = Math.max(450, 950 - this.elapsed / 1000 * 9); }
     }
-    if (this.elapsed >= this.nextFriendAt && !this.items.getChildren().some(i => i.kind === 'friend')) {
+    // mentre c'è la Maggipinto non arrivano amici
+    if (!this.boss && this.elapsed >= this.nextFriendAt && !this.items.getChildren().some(i => i.kind === 'friend')) {
       this.spawnFriend(fall);
       this.nextFriendAt = this.elapsed + 14000;
     }
@@ -337,7 +338,7 @@ export class Level extends Phaser.Scene {
       it.destroy();
       if (!this.boss || this.boss.leaving) return;
       this.addBonus(BOSS.metroPoints); sfx.coin();
-      this.floatText(this.player.x, this.player.y - 40, BOSS.metroLabel, '#f4d03f');
+      this.floatText(this.player.x, this.player.y - 40, pick(BOSS.metroLines) + '!', '#f4d03f');
       this.punchTicket();
       this.bossHit();
       return;
@@ -535,6 +536,8 @@ export class Level extends Phaser.Scene {
     b.hearts = [];
     for (let i = 0; i < BOSS.lives; i++) b.hearts.push(this.add.image(0, -40, 'cuore').setScale(1.2).setDepth(5));
     sfx.boss();
+    // via gli amici già in caduta: torneranno dopo di lei
+    for (const it of [...this.items.getChildren()]) if (it.kind === 'friend') it.destroy();
     this.tweens.add({ targets: b, y: 78, duration: 1100, ease: 'Bounce.out' });
     this.bossSay(pick(BOSS.enterLines));
     this.refreshBossHearts();
@@ -623,6 +626,7 @@ export class Level extends Phaser.Scene {
     for (const it of [...this.items.getChildren()]) if (['metro', 'focaccia', 'panzerotto'].includes(it.kind)) it.destroy();
     this.tweens.add({ targets: [b, ...b.hearts], y: -60, duration: 700, ease: 'Back.in', onComplete: () => { b.hearts.forEach(h => h.destroy()); b.destroy(); this.boss = null; } });
     this.nextBossAt = this.elapsed + BOSS.every;
+    this.nextFriendAt = Math.max(this.nextFriendAt, this.elapsed + 2500); // un attimo di respiro prima del prossimo amico
   }
 
   // ---------- fine ----------

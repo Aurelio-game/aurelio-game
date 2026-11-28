@@ -64,15 +64,15 @@ export const BOSS = {
   talkEvery: 3800,    // ogni quanto dice una delle sue frasi
   dim: 0x6e6a90,      // quanto si oscura lo scenario (tinta della strada)
   // cosa cade per terra mentre c'è lei (pesi relativi). In 10 s cadono ~13 oggetti:
-  // ~5 pizze, ~3,5 metro, ~3,5 tra focacce e panzerotti, ~1 super-potere.
-  weights: { pizza: 38, metro: 26, focaccia: 14, panzerotto: 14, racchetta: 4, microfono: 4 },
+  // ~5 pizze, ~3,5 metro, ~3,5 tra focacce e panzerotti, ogni tanto una racchetta (niente microfono).
+  weights: { pizza: 38, metro: 26, focaccia: 14, panzerotto: 14, racchetta: 4 },
   metroPoints: 50,    // ogni fermata della metro presa
   winPoints: 200,     // quando le finiscono i cuori
   enterLines: ['VIENI DA ME?', 'STASERA RESTIAMO A CASA', 'FUORI FA FREDDO...'],
   talkLines: ['VIENI DA ME?', 'STASERA RESTIAMO A CASA', 'FUORI FA FREDDO...', 'FACCIO LA FOCACCIA\nA CASA', 'GIOCHI DI SOCIETÀ\nDA ME?'],
   foodLine: 'ALLORA VEDI CHE\nVUOI VENIRE!',     // Aurelio prende focaccia o panzerotto: +1 cuore a lei
   foodLabel: { focaccia: 'FOCACCIA BARESE!', panzerotto: 'PANZEROTTO!' },
-  metroLabel: 'BIGLIETTO TIMBRATO!',
+  metroLines: ['PORTA ROMANA', 'PORTA GENOVA', 'PORTA VENEZIA', 'PIOLA'],  // Auri prende la metro (a caso)
   hitLines: ['SUL DIVANO...', 'UN ALTRO EPISODIO?', 'ORDINIAMO?'],
   leaveLines: ["VABBE', IO RESTO A CASA"]
 };
