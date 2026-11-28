@@ -268,7 +268,7 @@ export class MiniPortafoglio extends Phaser.Scene {
   // Barca vista di lato (poppa a sinistra, prua a destra). Aurelio porta un Camparino ad Antonio:
   // tieni premuto = cammina verso di lui, sollevi il dito = si ferma e stabilizza il bicchiere.
   // Prima di ogni onda la prua si alza (preavviso); se cammina durante il rollio il Camparino trabocca.
-  // Tre volte Antonio si allontana proprio sul più bello (Macarena, Saint Barth, richiamo di poppa).
+  // Tre volte Antonio si allontana proprio sul più bello (Macarena di Vitto e Robi, Saint Barth, richiamo di poppa).
   startBoat() {
     const B = P.barca;
     this.phase = 'boatIntro'; this.elapsed = 0;
@@ -721,6 +721,7 @@ export class MiniPortafoglio extends Phaser.Scene {
       this.tweens.add({ targets: this.ant, x: B.poppaX, duration: 1300, ease: 'Sine.inOut' });
       this.tweens.add({ targets: this.ant, y: DECK_Y - 5, duration: 110, yoyo: true, repeat: 5 });
     });
+    this.time.delayedCall(1300, () => this.bubble('ant', P.balloLines[0], 1100, '#ff9ecb'));   // mentre corre: "Sto da Dio!"
     this.time.delayedCall(2450, () => {                                                      // al parapetto, con la scia dietro
       this.ant.setTexture('antonio_ballo1').setFlipX(false);
       this.tweens.add({ targets: this.ant, y: DECK_Y - 8, duration: 150, yoyo: true });

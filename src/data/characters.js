@@ -196,6 +196,7 @@ export const PORTAFOGLIO = {
     passoMs: 420               // durata di un passo della Macarena
   },
   // 1a gag: Vitto e Robi sbagliano il terzo passo della Macarena (alzano la mano sinistra)
+  balloLines: ['Sto da Dio!'],   // lo dice correndo verso poppa, prima di "HYYY HA!"
   macarenaLines: ['Andiamo ragazze, il terzo\npasso è palmo destro\nverso l\'alto!', 'Robi... Vitto...\nle basi!'],
   saintBarth: 'Caiman, ma quello\nè un Saint Barth?',
   hyyyha: 'HYYY HA!',
