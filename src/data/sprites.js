@@ -386,6 +386,28 @@ export const SPRITES = {
     "........PAPPAPPAP.........",
     ".........PPPPPPP.........."
   ],
+  "carlos_elegante": [
+    "..........KKKKKK..........",
+    "..........KrrrrK..........",
+    ".........KKKKKKKK.........",
+    ".........nnnnnnnn.........",
+    "P........nssssssn........P",
+    "AP.......sesssess.......PA",
+    "MAP......ssssSsss......PAM",
+    "AMAP.....swwwwwws.....PAMA",
+    "MAMAP....sswwwwss....PAMAM",
+    "AMAMAPP...ssssss...PPAMAMA",
+    ".AMAMAPPPPWrrrrWPPPPAMAMA.",
+    "..AMAMAPPPKKWWKKPPPAMAMA..",
+    "...AMAMPPPKKWWKKPPPMAMA...",
+    ".....AMAPPKKWWKKPPAMA.....",
+    ".......PPPKKKKKKPPP.......",
+    "........PPPPPPPPPP........",
+    ".......yy.PPPPPP.yy.......",
+    "......yy.PPAPPAPP.yy......",
+    "........PAPPAPPAP.........",
+    ".........PPPPPPP.........."
+  ],
   "sciatore": [
     "....rrrr....",
     "...rrrrrr...",

@@ -41,7 +41,9 @@ async function launchMini(key, scene) {
   await sleep(700); await tap(); // supera l'intro
 }
 const mini = s => `window.game.scene.getScene('${s}')`;
-let burracoWin = null;
+let burracoWin = null, saggioWin = null;
+// Solo sette vinto (decima convalidata)
+const sergioWin = async () => { await waitPhase('MiniSoloDieci', ['play']); await sleep(1500); await ev(() => { const s = window.game.scene.getScene('MiniSoloDieci'); s.count = 9; s.real = 11; s.lastValidRep = -1; s.repT = 100; s.queue = []; s.seg = { type: 'look', ms: 500 }; s.segT = 0; s.check = { resolved: false }; }); };
 async function waitPhase(scene, phases, ms = 15000) {
   try { await page.waitForFunction(([s, ph]) => ph.includes(window.game.scene.getScene(s).phase), [scene, phases], { timeout: ms }); return true; }
   catch { return false; }
@@ -106,15 +108,34 @@ const CASES = {
     return null;
   } },
   sergio: { scene: 'MiniSoloDieci', play: ['play'], field: 'playT', ends: {
-    'perso (DOMS pieni)': async () => { await waitPhase('MiniSoloDieci', ['play']); await sleep(1500); await ev(() => { const s = window.game.scene.getScene('MiniSoloDieci'); s.count = 8; s.real = 19; s.repT = 0; s.repCounted = false; }); },
-    'vinto (decima convalidata)': async () => { await waitPhase('MiniSoloDieci', ['play']); await sleep(1500); await ev(() => { const s = window.game.scene.getScene('MiniSoloDieci'); s.count = 9; s.real = 11; s.lastValidRep = -1; s.repT = 100; s.queue = []; s.seg = { type: 'look', ms: 500 }; s.segT = 0; s.check = { resolved: false }; }); },
+    'perso (DOMS pieni)': async () => { saggioWin = null; await waitPhase('MiniSoloDieci', ['play']); await sleep(1500); await ev(() => { const s = window.game.scene.getScene('MiniSoloDieci'); s.count = 8; s.real = 19; s.repT = 0; s.repCounted = false; }); },
+    'vinto, saggio vinto': async () => { saggioWin = true; await sergioWin(); },
+    'vinto, saggio perso': async () => { saggioWin = false; await sergioWin(); },
   }, leave: async () => {
-    // vinto: riepilogo -> mattino dopo -> livello; perso: pulsante CONTINUA
+    // perso: un tocco e si torna al livello. Vinto: riepilogo -> mattino dopo -> la sera, il saggio -> livello
     if (!await waitPhase('MiniSoloDieci', ['result'], 15000)) return 'NON arriva al risultato';
     await sleep(1100);
-    const win = await ev(() => window.game.scene.getScene('MiniSoloDieci').win_);
-    if (win) { await tap(); if (!await waitPhase('MiniSoloDieci', ['morning'], 3000)) return 'niente scena del mattino'; }
-    else await tap();   // perso: nel livello niente RIPROVA, un tocco e si continua
+    if (saggioWin !== null) {
+      await tap(); if (!await waitPhase('MiniSoloDieci', ['morning'], 3000)) return 'niente scena del mattino';
+      await sleep(1000); await tap();
+      if (!await waitPhase('MiniSaggio', ['room'], 4000)) return 'niente stanza / saggio dopo Solo sette';
+      await sleep(1300); await tap();
+      if (!await waitPhase('MiniSaggio', ['intro'], 3000)) return 'saggio: niente spiegazione';
+      await sleep(800); await tap();
+      if (!await waitPhase('MiniSaggio', ['play'], 3000)) return 'saggio: non parte';
+      const pr = await progresses('MiniSaggio', 'playT', 1500); if (!pr.ok) return 'saggio: bloccato';
+      await ev(w => { const s = window.game.scene.getScene('MiniSaggio'); for (const n of s.notes) { n.judged = true; n.done = true; n.img?.destroy(); n.img = null; } s.points = w ? s.maxPoints : 0; s.playT = s.lastEnd + 1000; }, saggioWin);
+      if (!await waitPhase('MiniSaggio', ['result'], 9000)) return 'saggio: NON arriva al risultato';
+      await sleep(1100); await tap();
+      try { await page.waitForFunction(() => !window.game.scene.isActive('MiniSaggio') && window.game.scene.isActive('Level'), null, { timeout: 4000 }); }
+      catch { return 'saggio: non torna al livello'; }
+      const L = await ev(() => { const l = window.game.scene.getScene('Level'); return { doms: l.effects.doms || 0, beaten: [...(l.beaten || [])] }; });
+      if (!(L.doms > 0)) return 'effetto DOMS non applicato nel livello';
+      if (saggioWin && !L.beaten.includes('sergio')) return 'saggio vinto ma Sergio non battuto';
+      if (!saggioWin && L.beaten.includes('sergio')) return 'saggio perso ma Sergio battuto';
+      return null;
+    }
+    await tap();   // perso: nel livello niente RIPROVA, un tocco e si continua
     try { await page.waitForFunction(() => !window.game.scene.isActive('MiniSoloDieci') && window.game.scene.isActive('Level'), null, { timeout: 6000 }); }
     catch { return 'non torna al livello'; }
     const doms = await ev(() => window.game.scene.getScene('Level').effects.doms);
@@ -147,6 +168,7 @@ for (const [key, c] of Object.entries(CASES)) {
         if (s === 'MiniNebbia' && (m.inQuad || (m.grabIcons && m.grabIcons.some(g => !g.scene)))) out.push('stato quad/telefonini rimasto dal giro prima');
         if (s === 'MiniPortafoglio' && (m.rig || m.gag || m.glassAt || m.camparino < 100)) out.push('stato della barca rimasto dal giro prima');
         if (s === 'MiniCheers' && window.game.scene.isActive('MiniBurraco')) out.push('burraco rimasto attivo');
+        if (s === 'MiniSoloDieci' && window.game.scene.isActive('MiniSaggio')) out.push('saggio rimasto attivo');
         if (s === 'MiniSoloDieci' && (m.count || m.real > 3 || m.flatK || m.catanOn || m.lState === 'final')) out.push('stato di SOLO DIECI rimasto dal giro prima');
         return out;
       }, c.scene);

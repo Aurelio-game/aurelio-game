@@ -309,6 +309,35 @@ export const SOLODIECI = {
   domsMs: 15000                           // perso: DOMS lunghi nel livello (cibo e drink rimbalzano, più lento)
 };
 
+// Mini-gioco di Sergio, FASE 2: IL SAGGIO (si arriva qui solo se Aurelio ha vinto "Solo sette").
+// Sfida ritmica: Ludo balla la sua coreografia, Sergio la segue da solo, Aurelio lo controlla il giocatore.
+// 4 pulsanti (corsie): 0 SCIMMIONE (tieni), 1 SPINTA ARCOBALENO (tocca), 2 SALTO DELLA FOTO (tocca), 3 MARCIA (tieni).
+// Tutti i numeri sono provvisori: si cambiano qui durante le prove.
+export const SAGGIO = {
+  beatMs: 500,            // 120 BPM
+  countIn: 4,             // battute di "5, 6, 7, 8!" prima della prima nota
+  leadMs: 1500,           // quanto tempo un segnale impiega a scendere fino alla linea
+  perfectMs: 70,          // finestra PERFETTO (± ms)
+  goodMs: 140,            // finestra BENE (± ms); oltre è MANCATO
+  releaseTolMs: 160,      // si può lasciare una nota lunga fino a tanto prima della fine senza perdere punti
+  emptyPenalty: 20,       // tocco a vuoto (nessun segnale vicino): punti tolti, si azzera la serie
+  winAt: 0.6,             // applausi minimi per vincere (60% dei punti possibili)
+  ovationAt: 0.85,        // da qui: STANDING OVATION
+  // Sequenza fissa: [battuta, corsia, durata in battute (solo note lunghe)]. Mai due note insieme.
+  sequenza: [
+    [0, 1], [2, 1], [4, 2], [6, 2], [8, 1], [10, 2], [12, 3, 2],
+    [16, 1], [17, 1], [18, 2], [20, 0, 4],
+    [26, 2], [27, 2], [28, 1], [30, 3, 2], [33, 1], [34, 2], [35, 1], [36, 0, 4],
+    [42, 1], [43, 2], [44, 1], [45, 2], [46, 3, 2], [49, 1], [50, 2], [51, 1], [52, 2], [54, 0, 4],
+    [60, 2]
+  ],
+  mosse: ['SCIMMIONE', 'SPINTA\nARCOBALENO', 'SALTO\nDELLA FOTO', 'MARCIA'],
+  // Transizione (stanza di Aurelio)
+  javierLine: 'AURELIO, IL SAGGIO!',
+  conto: ['5!', '6!', '7!', '8!'],                 // Ludo conta prima di partire
+  // reward/malus nel livello: gli stessi di SOLODIECI (vinto: +300 e DOMS corti; perso: DOMS lunghi)
+};
+
 // Mini-gioco di Francesco, FASE 2: IL TORNEO DI BURRACO (si arriva qui solo se Aurelio è fuggito dal Cheers).
 // Fruit Ninja al contrario: dall'alto cadono oggetti; con uno swipe si tagliano SOLO quelli dannosi.
 // Tutti i numeri sono provvisori: si cambiano qui durante le prove.

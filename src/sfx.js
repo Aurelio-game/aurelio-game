@@ -112,6 +112,22 @@ export const sfx = {
       m.next += eighth; m.step++;
     }
   },
+  // ---- IL SAGGIO (Sergio, fase 2): la scena programma da sola le note sul suo orologio ----
+  now() { return (!this.muted && ctx) ? ctx.currentTime : null; },     // null = niente audio
+  noteAt(midi, t, dur, type = 'square', vol = 0.04) { if (!this.muted && ctx) this._note(midi, t, dur, type, vol); },
+  kickAt(t, vol = 0.12) {
+    if (this.muted || !ctx) return;
+    try {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+      o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.16);
+    } catch {}
+  },
+  noiseAt(t, dur, freq, vol) { if (!this.muted && ctx) this.noise(dur, freq, vol, Math.max(0, t - ctx.currentTime)); },
+  sparkle() { this.tone([1568, 2093, 2637], 0.04, 'triangle', 0.05); },   // arcobaleno riuscito
+  miss()    { this.tone([200, 150], 0.07, 'square', 0.035); },            // nota mancata
+
   _note(midi, t, dur, type, vol) {
     try {
       const o = ctx.createOscillator(), g = ctx.createGain();
