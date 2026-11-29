@@ -44,6 +44,12 @@ export const sfx = {
   sip()    { this.tone([170, 130], 0.06, 'sine', 0.08); },
   near()   { this.tone([660, 0, 660], 0.08, 'square', 0.05); },
   order()  { this.tone([392, 370, 349, 262], 0.2, 'sawtooth', 0.05); },
+  // ---- BURRACO (Francesco, fase 2) ----
+  swish()  { this.noise(0.08, 2500, 0.035); },                           // scia dello swipe
+  slice()  { this.noise(0.06, 5000, 0.06); this.tone([1400, 900], 0.04, 'square', 0.035); },   // oggetto tagliato
+  beat()   { this.tone([110], 0.06, 'square', 0.05); },                  // cassa da discoteca (Free Drink Time)
+  // suoneria di una call di lavoro: jingle ORIGINALE (non è la suoneria vera di nessuna app)
+  call()   { this.tone([523, 659, 784, 659, 0, 523, 659, 784, 659], 0.11, 'sine', 0.08); },
 
   // Rumore di sottofondo leggero (strada e pub): rumore filtrato in loop, rispetta il tasto audio
   ambientStart(vol = 0.025) {

@@ -9,6 +9,7 @@ import { MiniNebbia } from './scenes/MiniNebbia.js';
 import { MiniPortafoglio } from './scenes/MiniPortafoglio.js';
 import { MiniCheers } from './scenes/MiniCheers.js';
 import { MiniSoloDieci } from './scenes/MiniSoloDieci.js';
+import { MiniBurraco } from './scenes/MiniBurraco.js';
 
 // Installazione PWA (Android/Chrome)
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.__installPrompt = e; });
@@ -28,7 +29,7 @@ const start = () => window.game = new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: { default: 'arcade', arcade: { debug: false } },
   input: { activePointers: 2 },
-  scene: [Boot, Menu, Level, GameOver, MiniMontagna, MiniNebbia, MiniPortafoglio, MiniCheers, MiniSoloDieci, Finale]
+  scene: [Boot, Menu, Level, GameOver, MiniMontagna, MiniNebbia, MiniPortafoglio, MiniCheers, MiniSoloDieci, MiniBurraco, Finale]
 });
 
 document.fonts.load(`8px "${FONT}"`).then(start, start);

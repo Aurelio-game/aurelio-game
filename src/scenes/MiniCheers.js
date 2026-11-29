@@ -641,8 +641,7 @@ export class MiniCheers extends Phaser.Scene {
     pint.setPosition(W / 2, H / 2 - 22).setScale(4).setDepth(51);
     if (win) {
       g.add(txt(this, W / 2, H / 2 - 86, 'FUGA RIUSCITA!', 12, '#f4d03f'));
-      g.add(txt(this, W / 2, H / 2 + 8, '+' + C.reward.points + ' PUNTI', 9, '#ffffff'));
-      g.add(txt(this, W / 2, H / 2 + 34, 'TURBO DI FUGA\nNEL LIVELLO', 7, '#bfe3f0'));
+      g.add(txt(this, W / 2, H / 2 + 22, 'E LA MATTINA DOPO...\nIL TORNEO DI BURRACO!', 7, '#bfe3f0'));
     } else {
       g.add(txt(this, W / 2, H / 2 - 86, 'SERATA INFINITA', 12, '#ff6b5b'));
       g.add(txt(this, W / 2, H / 2 + 14, this.standalone ? 'GIORGIO E CAIMAN\nTI HANNO PRESO' : 'ESCI SBRONZO:\nTUTTO ONDEGGIA', 7, '#c8b49a'));
@@ -658,6 +657,8 @@ export class MiniCheers extends Phaser.Scene {
 
   leave() {
     this.phase = 'left';
+    // fuggito: la mattina dopo c'è il torneo di burraco (fase 2). Il livello resta in pausa.
+    if (this.win_) { this.scene.start('MiniBurraco', { standalone: this.standalone }); return; }
     if (this.standalone) { this.scene.start('Menu'); return; }
     this.scene.stop();
     this.scene.resume('Level', { mini: 'francesco', win: this.win_ });

@@ -1,6 +1,6 @@
 import { W, H, txt, PLAYER_Y, FOG_R, save } from '../util.js';
 import { sfx } from '../sfx.js';
-import { FRIENDS, BOOSTERS, OBSTACLES, CRUTCHES, DONKEY, LEVEL, SPAWN_WEIGHTS, BOSS, MONTAGNA, NEBBIA, PORTAFOGLIO, KARAOKE, CHEERS, SOLODIECI } from '../data/characters.js';
+import { FRIENDS, BOOSTERS, OBSTACLES, CRUTCHES, DONKEY, LEVEL, SPAWN_WEIGHTS, BOSS, MONTAGNA, NEBBIA, PORTAFOGLIO, KARAOKE, CHEERS, SOLODIECI, BURRACO } from '../data/characters.js';
 
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
@@ -9,7 +9,7 @@ export class Level extends Phaser.Scene {
 
   create() {
     this.elapsed = 0; this.distance = 0; this.bonus = 0; this.lives = 3;
-    this.effects = {}; this.hurtMs = 0; this.spawnMs = 600;
+    this.effects = {}; this.hurtMs = 0; this.spawnMs = 600; this.pendingBirre = 0;
     this.friendsFound = []; this.beaten = []; this.nextFriendAt = 9000; this.lastFriend = null;
     this.boss = null; this.nextBossAt = BOSS.firstAt; this.bossLine = null; this.ticketPunch = false;
     this.frozen = false; this.ended = false;
@@ -213,6 +213,7 @@ export class Level extends Phaser.Scene {
     let r = Math.random() * entries.reduce((s, [, w]) => s + w, 0);
     let kind = entries[0][0];
     for (const [k, w] of entries) { if ((r -= w) < 0) { kind = k; break; } }
+    if (this.pendingBirre > 0 && weights === SPAWN_WEIGHTS) { kind = 'birra'; this.pendingBirre--; }
     const tex = kind === 'spritz' && this.camparino ? 'camparino' : kind;
     const it = this.items.create(Phaser.Math.Between(40, W - 40), -20, tex).setScale(kind === 'asino' ? 2.5 : 2);
     it.kind = kind; it.seed = Math.random() * 1000;
@@ -443,12 +444,13 @@ export class Level extends Phaser.Scene {
     } else if (res.mini === 'francesco') {
       if (res.win) {
         this.addBonus(CHEERS.reward.points);
-        this.effects.speed = CHEERS.reward.fugaMs;
-        this.floatText(p.x, p.y - 50, 'FUGA!', '#f4d03f');
+        this.floatText(p.x, p.y - 50, 'BURRACO!', '#f4d03f');
       } else {
         this.effects.sbronza = CHEERS.sbronzaMs;
         this.floatText(p.x, p.y - 50, 'SERATA INFINITA...', '#ff9ecb');
       }
+      // free drink salvati al burraco (anche se perso): diventano birre in arrivo
+      this.pendingBirre = Math.min(res.freeDrinks || 0, BURRACO.maxBirre);
     } else if (res.mini === 'sergio') {
       if (res.win) {
         this.addBonus(SOLODIECI.reward.points);

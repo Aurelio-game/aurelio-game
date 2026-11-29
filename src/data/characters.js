@@ -268,7 +268,7 @@ export const CHEERS = {
   ascoltoLine: 'AURI, MA MI\nSTAI ASCOLTANDO?',
   winLines: ['MA AURELIO?', 'ERA QUI\nUN ATTIMO FA.'],
   loseLines: ['AH PERFETTO,\nSTAI ANCORA BEVENDO!', 'QUATTRO MEDIE!'],
-  reward: { points: 300, fugaMs: 6000 },  // vinto: +300 e turbo di fuga nel livello
+  reward: { points: 300 },                // vinto (Cheers + Burraco): +300 e i free drink diventano birre in arrivo
   sbronzaMs: 8000                          // perso: sbronza nel livello (schermo che ondeggia, comandi imprecisi)
 };
 
@@ -307,4 +307,49 @@ export const SOLODIECI = {
   voti: [[8, 'DOMS CONTENUTI'], [11, 'DOMS DEVASTANTI'], [99, 'DOMANI NON SI ALZA']],
   reward: { points: 300, domsMs: 6000 },  // vinto: +300 e DOMS corti nel livello
   domsMs: 15000                           // perso: DOMS lunghi nel livello (cibo e drink rimbalzano, più lento)
+};
+
+// Mini-gioco di Francesco, FASE 2: IL TORNEO DI BURRACO (si arriva qui solo se Aurelio è fuggito dal Cheers).
+// Fruit Ninja al contrario: dall'alto cadono oggetti; con uno swipe si tagliano SOLO quelli dannosi.
+// Tutti i numeri sono provvisori: si cambiano qui durante le prove.
+export const BURRACO = {
+  durationMs: 45000,
+  // fasi: da quando (ms), ogni quanto nasce un oggetto, velocità di caduta (px/s), probabilità di un gruppo di 2
+  phases: [
+    { from: 0,     every: 900, speed: 78,  group: 0 },
+    { from: 12000, every: 700, speed: 95,  group: 0.25 },
+    { from: 32000, every: 560, speed: 118, group: 0.35 }
+  ],
+  // pesi di comparsa. cut = va tagliato
+  weights: { pinella: 31, jolly: 6, ticket: 9, certificato: 6, numero: 26, mail: 11, specchietto: 8 },
+  cut: { numero: true, mail: true, specchietto: true },
+  // punti per NOI
+  pinellaPts: 20, jollyPts: 50, cutPts: 10, comboPts: 100, comboLen: 5,
+  // punti per LORO (le avversarie)
+  oppBasePerSec: 5,                     // fanno punti anche da sole, piano piano
+  oppPinella: 30, oppJolly: 80,         // carte tagliate per sbaglio
+  oppNumero: 30, oppMail: 30, oppSpecchietto: 40,   // oggetti dannosi lasciati cadere
+  // Francesco: al 3° numero non tagliato va a rimorchiare
+  distrMax: 3, awayMs: 5000, oppAwayPerSec: 12,
+  // power-up FREE DRINK TIME (ogni 3 ticket salvati)
+  freeEvery: 3, freeMs: 5000, freeSlow: 0.6, freeMult: 2,
+  // power-down MALATTIA REVOCATA (certificato tagliato)
+  callMs: 5000, callFast: 1.4, oppCallPerSec: 12,
+  callLines: ['SÌ, SÌ, TI CONDIVIDO\nLO SCHERMO.', 'MA AVETE APERTO\nUN TICKET?', 'FACCIAMO UN\nALLINEAMENTO LUNEDÌ.', 'SCUSATE,\nERO IN MUTE.', 'SÌ, SONO OPERATIVO.'],
+  bothPhoneLine: 'MA SIETE VENUTI A GIOCARE\nO A TELEFONARE?',
+  wakeLine: 'AURELIO, ABBIAMO IL\nTORNEO DI BURRACO!',
+  // battute provvisorie (da confermare)
+  awayLine: 'TORNO SUBITO...',            // Francesco va a rimorchiare
+  callFraLine: 'MA DAI, AURI!',          // Francesco esasperato per la call
+  mirrorLine: 'MA COME SI PERMETTE!',    // la signora smascherata con lo specchietto
+  mirrorSeenLine: 'HO VISTO TUTTO!',     // lo specchietto arriva in fondo: ha sbirciato
+  ticketLine: 'NOOO, IL MIO DRINK!',     // Aurelio taglia un ticket
+  pinellaLine: 'LA PINELLA NO!',         // Francesco quando tagli una pinella
+  jollyLine: 'IL JOLLYYY!',              // Francesco disperato per il jolly
+  loseLines: {
+    carte:  { title: 'PINELLE TAGLIATE', fra: 'MA COME LE TAGLI\nLE PINELLE?!' },
+    numeri: { title: 'FRANCESCO DISTRATTO', fra: 'ME LO DAI\nIL TUO NUMERO?' },
+    lavoro: { title: 'MALATTIA REVOCATA', aur: 'SÌ, SONO OPERATIVO.' }
+  },
+  maxBirre: 8                             // free drink salvati -> birre in arrivo nel livello (massimo)
 };

@@ -2,7 +2,7 @@
 // con il primo giro finito nei vari modi (vinto/perso, fase 1/fase 2).
 // Uso (dalla cartella del repo): node tools/regress.mjs .   oppure   node tools/regress.mjs . lollo
 // Serve Playwright con Chrome installato (cambia executablePath se serve).
-import { chromium } from 'playwright';
+import { chromium } from 'playwright';  // (se manca: npm i playwright)
 import fs from 'fs';
 import path from 'path';
 
@@ -41,6 +41,7 @@ async function launchMini(key, scene) {
   await sleep(700); await tap(); // supera l'intro
 }
 const mini = s => `window.game.scene.getScene('${s}')`;
+let burracoWin = null;
 async function waitPhase(scene, phases, ms = 15000) {
   try { await page.waitForFunction(([s, ph]) => ph.includes(window.game.scene.getScene(s).phase), [scene, phases], { timeout: ms }); return true; }
   catch { return false; }
@@ -78,8 +79,31 @@ const CASES = {
     'vinto in barca (consegna)': async () => { await waitPhase('MiniPortafoglio', ['shop']); await ev(() => window.game.scene.getScene('MiniPortafoglio').shopDone()); await waitPhase('MiniPortafoglio', ['boatIntro'], 15000); await sleep(700); await tap(); await waitPhase('MiniPortafoglio', ['walk']); await sleep(1000); await ev(() => { const s = window.game.scene.getScene('MiniPortafoglio'); s.gag = 3; s.reached(); }); },
   } },
   francesco: { scene: 'MiniCheers', play: ['play'], field: 't', ends: {
-    'perso': async () => { await waitPhase('MiniCheers', ['play']); await sleep(1500); await ev(() => window.game.scene.getScene('MiniCheers').lose()); },
-    'vinto': async () => { await waitPhase('MiniCheers', ['play']); await sleep(1500); await ev(() => window.game.scene.getScene('MiniCheers').win()); },
+    'perso al Cheers': async () => { burracoWin = null; await waitPhase('MiniCheers', ['play']); await sleep(1500); await ev(() => window.game.scene.getScene('MiniCheers').lose()); },
+    'Cheers vinto, burraco vinto': async () => { burracoWin = true; await waitPhase('MiniCheers', ['play']); await sleep(1500); await ev(() => window.game.scene.getScene('MiniCheers').win()); },
+    'Cheers vinto, burraco perso': async () => { burracoWin = false; await waitPhase('MiniCheers', ['play']); await sleep(1500); await ev(() => window.game.scene.getScene('MiniCheers').win()); },
+  }, leave: async () => {
+    if (burracoWin === null) return leaveResult('MiniCheers');
+    // Cheers vinto -> mattino dopo -> torneo di burraco -> livello
+    if (!await waitPhase('MiniCheers', ['result'], 15000)) return 'Cheers: NON arriva al risultato';
+    await sleep(1000); await tap();
+    if (!await waitPhase('MiniBurraco', ['morning'], 4000)) return 'niente torneo di burraco dopo il Cheers';
+    await sleep(2300); await tap();
+    if (!await waitPhase('MiniBurraco', ['intro'], 3000)) return 'burraco: niente spiegazione';
+    await sleep(800); await tap();
+    if (!await waitPhase('MiniBurraco', ['play'], 3000)) return 'burraco: non parte';
+    const pr = await progresses('MiniBurraco', 'playT', 1500); if (!pr.ok) return 'burraco: bloccato';
+    await ev(w => { const s = window.game.scene.getScene('MiniBurraco'); s.tickets = 3; if (w) { s.us = 999; s.them = 10; } else { s.us = 10; s.them = 999; } s.playT = 1e9; }, burracoWin);
+    if (!await waitPhase('MiniBurraco', ['result'], 9000)) return 'burraco: NON arriva al risultato';
+    await sleep(1100); await tap();
+    try { await page.waitForFunction(() => !window.game.scene.isActive('MiniBurraco') && window.game.scene.isActive('Level'), null, { timeout: 4000 }); }
+    catch { return 'burraco: non torna al livello'; }
+    const L = await ev(() => { const l = window.game.scene.getScene('Level'); return { birre: l.pendingBirre, sbronza: l.effects.sbronza || 0, beaten: [...(l.beaten || [])] }; });
+    if (L.birre !== 3) return 'free drink non diventati birre (' + L.birre + ')';
+    if (!burracoWin && !(L.sbronza > 0)) return 'burraco perso: niente sbronza';
+    if (burracoWin && !L.beaten.includes('francesco')) return 'burraco vinto ma Francesco non battuto';
+    if (!burracoWin && L.beaten.includes('francesco')) return 'burraco perso ma Francesco battuto';
+    return null;
   } },
   sergio: { scene: 'MiniSoloDieci', play: ['play'], field: 'playT', ends: {
     'perso (DOMS pieni)': async () => { await waitPhase('MiniSoloDieci', ['play']); await sleep(1500); await ev(() => { const s = window.game.scene.getScene('MiniSoloDieci'); s.count = 8; s.real = 19; s.repT = 0; s.repCounted = false; }); },
@@ -122,6 +146,7 @@ for (const [key, c] of Object.entries(CASES)) {
         const m = window.game.scene.getScene(s), out = [];
         if (s === 'MiniNebbia' && (m.inQuad || (m.grabIcons && m.grabIcons.some(g => !g.scene)))) out.push('stato quad/telefonini rimasto dal giro prima');
         if (s === 'MiniPortafoglio' && (m.rig || m.gag || m.glassAt || m.camparino < 100)) out.push('stato della barca rimasto dal giro prima');
+        if (s === 'MiniCheers' && window.game.scene.isActive('MiniBurraco')) out.push('burraco rimasto attivo');
         if (s === 'MiniSoloDieci' && (m.count || m.real > 3 || m.flatK || m.catanOn || m.lState === 'final')) out.push('stato di SOLO DIECI rimasto dal giro prima');
         return out;
       }, c.scene);
