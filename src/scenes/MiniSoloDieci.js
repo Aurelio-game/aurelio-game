@@ -51,9 +51,9 @@ export class MiniSoloDieci extends Phaser.Scene {
     this.phase = 'intro'; this.canStart = false; this.canLeave = false; this.win_ = false;
     this.t = 0;                                   // orologio delle animazioni (ms)
     this.playT = 0;                               // tempo di gioco vero e proprio (ms)
-    this.count = 0; this.real = 0;                // convalidate da Sergio / fatte davvero
+    this.sCount = 0; this.real = 0; this.beccato = 0;   // ripetizioni di Sergio / fatte davvero da Aurelio / volte beccato
     this.domsShown = 0;
-    this.repT = null; this.repId = 0; this.repCounted = false; this.lastValidRep = -1;
+    this.repT = null; this.repId = 0; this.repCounted = false; this.loseCaught = false;
     this.idleMs = 0;
     this.pointers = new Set(); this.space = false; this.block = false;
     this.aFace = null; this.aFaceMs = 0; this.flatK = 0; this.aLookUp = 0; this.sweatMs = 0; this.slump = 0;
@@ -188,11 +188,14 @@ export class MiniSoloDieci extends Phaser.Scene {
     this.add.rectangle(W / 2, 12, W, 24, OUT, 0.85).setDepth(20);
     txt(this, W / 2, 12, 'SOLO SETTE', 8, '#f4d03f').setDepth(21);
     this.add.rectangle(W / 2, 46, W - 8, 40, OUT, 0.9).setDepth(20).setStrokeStyle(1, 0x3a3a44);
-    txt(this, 48, 36, 'SERGIO', 7, '#bfe3f0').setDepth(21);
-    this.countText = txt(this, 48, 54, '0/' + C.target, 12, '#ffffff').setDepth(21);
-    txt(this, 182, 35, 'DOMS DI DOMANI', 6, '#ff9ecb').setDepth(21);
-    this.add.rectangle(182, 52, 146, 12, OUT).setDepth(21).setStrokeStyle(1, 0x6e6a76);
-    this.domsBar = this.add.rectangle(110, 52, 0, 8, 0xf4d03f).setOrigin(0, 0.5).setDepth(22);
+    txt(this, 44, 36, 'SERGIO', 7, '#bfe3f0').setDepth(21);
+    this.countText = txt(this, 44, 55, '0/' + C.serie, 12, '#ffffff').setDepth(21);
+    txt(this, 138, 36, 'BECCATO', 7, '#ff9ecb').setDepth(21);
+    this.strikeBoxes = [0, 1, 2].map(i => this.add.rectangle(196 + i * 18, 36, 12, 12, 0x2a2a30).setStrokeStyle(1, 0x6e6a76).setDepth(21));
+    this.strikeX = [0, 1, 2].map(i => txt(this, 196 + i * 18, 37, 'X', 8, '#ff6b5b').setDepth(22).setVisible(false));
+    txt(this, 117, 55, 'DOMS', 7, '#ff9ecb').setDepth(21);
+    this.add.rectangle(202, 55, 112, 12, OUT).setDepth(21).setStrokeStyle(1, 0x6e6a76);
+    this.domsBar = this.add.rectangle(148, 55, 0, 8, 0xf4d03f).setOrigin(0, 0.5).setDepth(22);
   }
 
   // ================= INTRO =================
@@ -201,11 +204,11 @@ export class MiniSoloDieci extends Phaser.Scene {
     g.add(this.add.rectangle(W / 2, H / 2, W - 24, 316, OUT, 0.95).setStrokeStyle(3, 0xf4d03f));
     g.add(this.add.image(W / 2, H / 2 - 118, 'sergio').setScale(4));
     g.add(txt(this, W / 2, H / 2 - 70, 'SOLO SETTE', 14, '#f4d03f'));
-    g.add(txt(this, W / 2, H / 2 - 38, 'FAI CONTARE A SERGIO\n' + C.target + ' FLESSIONI', 8, '#ffffff'));
+    g.add(txt(this, W / 2, H / 2 - 38, 'SERGIO CONTA LA SUA\nSERIE: SEGUILO!', 8, '#ffffff'));
     const rules = this.add.container(0, 0).setAlpha(0);
-    rules.add(txt(this, W / 2, H / 2 + 4, 'TIENI PREMUTO\nPER FARE FLESSIONI', 7, '#bfe3f0'));
-    rules.add(txt(this, W / 2, H / 2 + 38, 'SERGIO CONTA\nSOLO QUANDO GUARDA', 7, '#bfe3f0'));
-    rules.add(txt(this, W / 2, H / 2 + 72, 'SE TI TROVA FERMO\nRIPARTI DA ZERO', 7, '#ff9ecb'));
+    rules.add(txt(this, W / 2, H / 2 + 2, 'TIENI PREMUTO\nPER FARE FLESSIONI', 7, '#bfe3f0'));
+    rules.add(txt(this, W / 2, H / 2 + 34, 'QUANDO SI GIRA\nDEVI MUOVERTI', 7, '#bfe3f0'));
+    rules.add(txt(this, W / 2, H / 2 + 66, 'FANNE IL MENO POSSIBILE\nBECCATO 3 VOLTE = PERSO', 7, '#ff9ecb'));
     const go = txt(this, W / 2, H / 2 + 118, 'TOCCA PER PARTIRE', 7, '#f08a24').setAlpha(0);
     rules.add(go);
     g.add(rules);
@@ -225,7 +228,7 @@ export class MiniSoloDieci extends Phaser.Scene {
     // Sergio indica Fra: "Vedi che Fra ne ha fatte 10!" (sfida), poi accende la musica e sale in verticale
     const D = 1700;
     this.sAnimTo([this.standPose(), this.pointPose(true)], 240);
-    this.say('sergio', C.startLine, 1500);
+    this.say('sergio', C.startLine, 1500); this.sTalkUntil = 0;
     this.fLookUp = 1500;
     this.time.delayedCall(D - 420, () => this.sAnimTo([this.pointPose(true), this.tapPose()], 380));
     this.time.delayedCall(D, () => {
@@ -346,11 +349,15 @@ export class MiniSoloDieci extends Phaser.Scene {
     this.segT += dt;
     const s = this.seg;
     if (s.type === 'look' && !this.check.resolved) {
-      if (this.moving() && this.repId !== this.lastValidRep) this.validate();
-      else if (this.segT >= C.graceMs) this.resetSeries();
+      if (this.moving()) this.okCheck();
+      else if (this.segT >= C.graceMs) this.caught();
       if (this.phase !== 'play') return;
     }
-    while (this.seg && this.segT >= this.seg.ms) { this.segT -= this.seg.ms; this.nextSeg(); }
+    while (this.seg && this.segT >= this.seg.ms) {
+      this.segT -= this.seg.ms;
+      if (this.seg.type === 'rep' || this.seg.type === 'slow') this.sergioRep();   // Sergio risale: conta ad alta voce
+      this.nextSeg();
+    }
     this.sPose = this.sergioNow();
   }
 
@@ -374,40 +381,45 @@ export class MiniSoloDieci extends Phaser.Scene {
     return this.hsPose(d, sway, head);
   }
 
-  validate() {
-    this.check.resolved = true; this.checks++;
-    this.lastValidRep = this.repId;
-    this.count++;
-    sfx.conta();
-    this.sNod = 320;
-    const n = C.numeri[this.count - 1];
-    const line = this.count >= 4 && this.count < C.target && Math.random() < 0.35 ? n + '\n' + pick(C.extra) : n;
-    this.say('sergio', line, 900);
+  // Sergio finisce una ripetizione e la conta ad alta voce (convinto che Aurelio lo segua)
+  sergioRep() {
+    if (this.sCount >= C.serie) return;
+    this.sCount++;
+    sfx.tone([660], 0.05, 'triangle', 0.035);
+    if (this.t >= (this.sTalkUntil || 0)) this.say('sergio', C.numeri[this.sCount - 1] || String(this.sCount), 650);   // non copre le frasi più lunghe
     this.popCount('#f4d03f');
-    const pop = txt(this, SX + 16, HAND_Y - 70, String(this.count), 14, '#f4d03f').setDepth(26);
-    this.tweens.add({ targets: pop, y: pop.y - 26, alpha: 0, duration: 700, onComplete: () => pop.destroy() });
-    const e = this.add.particles(SX + 2, HAND_Y + 4, 'spark', { speed: { min: 40, max: 100 }, lifespan: 300, tint: [0xf4d03f, 0xffffff], scale: 1.5, emitting: false }).setDepth(26);
-    e.explode(10); this.time.delayedCall(350, () => e.destroy());
-    if (this.count >= C.target) { this.win(); return; }
-    if (this.count === 3 || this.count === 7) this.dai();
+    if (this.sCount === 5 || this.sCount === 10) this.dai();
   }
 
-  resetSeries() {
+  // Sergio si gira e vede Aurelio in movimento: tutto ok
+  okCheck() {
     this.check.resolved = true; this.checks++;
-    const had = this.count;
-    this.count = 0;
+    sfx.conta();
+    this.sNod = 320;
+    const e = this.add.particles(SX + 2, HAND_Y + 4, 'spark', { speed: { min: 40, max: 100 }, lifespan: 300, tint: [0x8bd650, 0xffffff], scale: 1.5, emitting: false }).setDepth(26);
+    e.explode(8); this.time.delayedCall(350, () => e.destroy());
+    if (this.sCount >= C.serie) this.win();      // serie finita senza farsi beccare 3 volte
+  }
+
+  // Sergio lo trova fermo: beccato (alla terza volta si perde)
+  caught() {
+    this.check.resolved = true; this.checks++;
+    this.beccato++;
+    this.strikeX[this.beccato - 1]?.setVisible(true);
+    this.strikeBoxes[this.beccato - 1]?.setFillStyle(0x5a1a1a);
     sfx.buzz();
-    this.sShake = 520; this.seg.ms += 350;          // Sergio scuote la testa
-    this.say('sergio', pick(C.resetLines), 1500);
-    this.popCount('#ff6b5b');
-    if (had > 0) this.cameras.main.shake(140, 0.006);
+    this.cameras.main.shake(140, 0.006);
     this.aFace = 'aurelio_disperato'; this.aFaceMs = 900; this.slump = 1;
     if (!this.catanOn) { this.lFace = 'ludo_triste'; this.lFaceMs = 700; }
-    if (had > 0) this.time.delayedCall(900, () => { if (this.phase === 'play') this.dai(); });
+    if (this.beccato >= C.maxBeccato) { this.loseCaught = true; this.lose(); return; }
+    this.sShake = 520; this.seg.ms += 350;          // Sergio scuote la testa
+    this.say('sergio', pick(C.beccatoLines), 1500); this.sTalkUntil = this.t + 1400;
+    if (this.sCount >= C.serie) { this.win(); return; }
+    this.time.delayedCall(900, () => { if (this.phase === 'play') this.dai(); });
   }
 
   popCount(color) {
-    this.countText.setText(this.count + '/' + C.target).setColor(color).setScale(1.5);
+    this.countText.setText(Math.min(this.sCount, C.serie) + '/' + C.serie).setColor(color).setScale(1.5);
     this.tweens.add({ targets: this.countText, scale: 1, duration: 260, ease: 'Back.out' });
     this.time.delayedCall(500, () => this.countText.setColor('#ffffff'));
   }
@@ -563,7 +575,7 @@ export class MiniSoloDieci extends Phaser.Scene {
     const target = this.fatigue();
     this.domsShown += (target - this.domsShown) * Math.min(1, dt / 120);
     const col = target < 0.5 ? 0xf4d03f : target < 0.8 ? 0xf08a24 : 0xe23b2e;
-    this.domsBar.width = 142 * this.domsShown; this.domsBar.fillColor = col;
+    this.domsBar.width = 108 * this.domsShown; this.domsBar.fillColor = col;
     this.domsBar.setAlpha(target >= 0.8 ? 0.7 + 0.3 * Math.sin(this.t / 90) : 1);
     // Francesco
     this.fLaugh = Math.max(0, this.fLaugh - dt); this.fJump = Math.max(0, this.fJump - dt);
@@ -746,7 +758,7 @@ export class MiniSoloDieci extends Phaser.Scene {
 
   lose() {
     this.phase = 'end'; this.win_ = false;
-    this.real = C.domsMax;
+    if (!this.loseCaught) this.real = C.domsMax;
     sfx.flop(); this.cameras.main.shake(180, 0.008);
     this.repT = null;
     this.tweens.add({ targets: this, flatK: 1, duration: 260, ease: 'Bounce.out' });
@@ -761,8 +773,8 @@ export class MiniSoloDieci extends Phaser.Scene {
     this.time.delayedCall(450, () => { sfx.whoosh(); this.sAnimTo([this.sPose, this.pikePose(), this.standPose()], 650); });
     this.time.delayedCall(1150, () => {
       this.sAnimTo([this.standPose(), this.pointPose(false)], 220);
-      const left = C.target - this.count;
-      this.say('sergio', left === 2 ? C.loseDue : C.losePoche, 2200);
+      const left = C.serie - this.sCount;
+      this.say('sergio', this.loseCaught ? C.beccatoLose : left <= 2 ? C.loseDue : C.losePoche, 2200);
     });
     this.time.delayedCall(1700, () => { this.fLookUp = 99999; this.fJump = 400; });
     this.time.delayedCall(3700, () => this.result(false));
@@ -776,9 +788,9 @@ export class MiniSoloDieci extends Phaser.Scene {
     this.bubbles = {};
     const g = this.add.container(0, 0).setDepth(50);
     g.add(this.add.rectangle(W / 2, H / 2, W - 24, 282, OUT, 0.95).setStrokeStyle(3, win ? 0x3a8a3a : 0xc0392b));
-    g.add(txt(this, W / 2, H / 2 - 112, win ? 'SOLO SETTE!' : 'DOMS MORTALI', 13, win ? '#f4d03f' : '#ff6b5b'));
-    g.add(txt(this, W / 2, H / 2 - 76, 'SERGIO NE HA CONTATE', 7, '#bfe3f0'));
-    g.add(txt(this, W / 2, H / 2 - 56, String(this.count), 14, '#ffffff'));
+    g.add(txt(this, W / 2, H / 2 - 112, win ? 'SERIE FINITA!' : this.loseCaught ? 'BECCATO!' : 'DOMS MORTALI', 13, win ? '#f4d03f' : '#ff6b5b'));
+    g.add(txt(this, W / 2, H / 2 - 76, 'SERGIO NE HA FATTE', 7, '#bfe3f0'));
+    g.add(txt(this, W / 2, H / 2 - 56, String(Math.min(this.sCount, C.serie)), 14, '#ffffff'));
     g.add(txt(this, W / 2, H / 2 - 28, 'AURELIO NE HA FATTE DAVVERO', 7, '#ff9ecb'));
     const realT = txt(this, W / 2, H / 2 - 8, '0', 14, '#ffffff'); g.add(realT);
     // il numero vero "sale" fino al valore reale

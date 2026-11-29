@@ -279,8 +279,11 @@ export const CHEERS = {
 // ad Aurelio e ogni tanto si gira a controllare. Aurelio (tieni premuto = flessioni) deve farsi
 // contare 10 flessioni facendone il meno possibile: ogni flessione VERA riempie i DOMS.
 export const SOLODIECI = {
-  target: 7,              // flessioni convalidate da Sergio per vincere
-  domsMax: 17,            // flessioni reali che riempiono la barra "DOMS DI DOMANI" (= sconfitta)
+  // 29/11: Sergio fa la SUA serie e conta ad alta voce le sue ripetizioni, convinto che Aurelio lo segua.
+  // Aurelio deve farne il meno possibile: quando Sergio si gira deve essere in movimento, sennò è beccato.
+  serie: 14,              // ripetizioni di Sergio (la serie finisce al primo controllo dopo la 14ª)
+  maxBeccato: 3,          // alla terza volta che Sergio lo becca fermo: perso
+  domsMax: 13,            // flessioni reali che riempiono la barra "DOMS" (= sconfitta). Con la serie da 14: il minimo è ~7
   repMs: 800,             // durata di una flessione di Aurelio (discesa + risalita)
   bottomAt: 0.45,         // a che punto della flessione Aurelio tocca giù (lì la flessione conta come fatta)
   graceMs: 120,           // tolleranza: Sergio "vede" ancora per tanto dopo essersi girato
@@ -296,9 +299,10 @@ export const SOLODIECI = {
   // una volta per partita Sergio si gira di scatto: segnale molto più corto (controllo scelto a caso tra questi)
   scatto: { controlli: [3, 5], slow: 600, sway: 150, turn: 140 },
   // Frasi
-  numeri: ['UNO!', 'DUE!', 'TRE!', 'QUATTRO!', 'CINQUE!', 'SEI!', 'SETTE!'],
-  extra: ['DAI!', 'PULITA!', 'QUESTA VALE!'],
-  resetLines: ['EH NO, QUESTA\nNON VALE. DA CAPO.', 'TI HO VISTO FERMO.', 'NON BARARE.', 'ERANO SETTE\nDI FILA.'],
+  numeri: ['UNO!', 'DUE!', 'TRE!', 'QUATTRO!', 'CINQUE!', 'SEI!', 'SETTE!', 'OTTO!', 'NOVE!', 'DIECI!',
+           'UNDICI!', 'DODICI!', 'TREDICI!', 'QUATTORDICI!', 'QUINDICI!', 'SEDICI!', 'DICIASSETTE!', 'DICIOTTO!', 'DICIANNOVE!', 'VENTI!'],
+  beccatoLines: ['EH NO, QUESTA\nNON VALE.', 'TI HO VISTO FERMO.', 'NON BARARE.'],
+  beccatoLose: 'TERZA VOLTA.\nTI HO BECCATO!',   // provvisoria
   ludoDai: 'Dai Aurelito!',
   ludoDaiMax: 3,          // al massimo tante volte per partita
   catan: ['IO NON PARLO…', 'MA TU MI AIUTI\nAL CATAN.'],
@@ -307,7 +311,7 @@ export const SOLODIECI = {
   winLines: ['Visto? Con la musica\nrussa è tutto\npiù facile.'],
   loseDue: 'Ne mancavano\nsolo due.',
   losePoche: 'Dai, ne mancavano\npoche.',
-  voti: [[8, 'DOMS CONTENUTI'], [11, 'DOMS DEVASTANTI'], [99, 'DOMANI NON SI ALZA']],
+  voti: [[7, 'DOMS CONTENUTI'], [9, 'DOMS DEVASTANTI'], [99, 'DOMANI NON SI ALZA']],
   reward: { points: 300, domsMs: 6000 },  // vinto: +300 e DOMS corti nel livello
   domsMs: 15000                           // perso: DOMS lunghi nel livello (cibo e drink rimbalzano, più lento)
 };

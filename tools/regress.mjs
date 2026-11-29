@@ -43,7 +43,7 @@ async function launchMini(key, scene) {
 const mini = s => `window.game.scene.getScene('${s}')`;
 let burracoWin = null, saggioWin = null;
 // Solo sette vinto (decima convalidata)
-const sergioWin = async () => { await waitPhase('MiniSoloDieci', ['play']); await sleep(1500); await ev(() => { const s = window.game.scene.getScene('MiniSoloDieci'); s.count = 9; s.real = 11; s.lastValidRep = -1; s.repT = 100; s.queue = []; s.seg = { type: 'look', ms: 500 }; s.segT = 0; s.check = { resolved: false }; }); };
+const sergioWin = async () => { await waitPhase('MiniSoloDieci', ['play']); await sleep(1500); await ev(() => { const s = window.game.scene.getScene('MiniSoloDieci'); s.sCount = 14; s.real = 11; s.repT = 100; s.queue = []; s.seg = { type: 'look', ms: 500 }; s.segT = 0; s.check = { resolved: false }; }); };
 async function waitPhase(scene, phases, ms = 15000) {
   try { await page.waitForFunction(([s, ph]) => ph.includes(window.game.scene.getScene(s).phase), [scene, phases], { timeout: ms }); return true; }
   catch { return false; }
@@ -108,7 +108,7 @@ const CASES = {
     return null;
   } },
   sergio: { scene: 'MiniSoloDieci', play: ['play'], field: 'playT', ends: {
-    'perso (DOMS pieni)': async () => { saggioWin = null; await waitPhase('MiniSoloDieci', ['play']); await sleep(1500); await ev(() => { const s = window.game.scene.getScene('MiniSoloDieci'); s.count = 8; s.real = 19; s.repT = 0; s.repCounted = false; }); },
+    'perso (DOMS pieni)': async () => { saggioWin = null; await waitPhase('MiniSoloDieci', ['play']); await sleep(1500); await ev(() => { const s = window.game.scene.getScene('MiniSoloDieci'); s.sCount = 8; s.beccato = 1; s.real = 19; s.repT = 0; s.repCounted = false; }); },
     'vinto, saggio vinto': async () => { saggioWin = true; await sergioWin(); },
     'vinto, saggio perso': async () => { saggioWin = false; await sergioWin(); },
   }, leave: async () => {
@@ -169,7 +169,7 @@ for (const [key, c] of Object.entries(CASES)) {
         if (s === 'MiniPortafoglio' && (m.rig || m.gag || m.glassAt || m.camparino < 100)) out.push('stato della barca rimasto dal giro prima');
         if (s === 'MiniCheers' && window.game.scene.isActive('MiniBurraco')) out.push('burraco rimasto attivo');
         if (s === 'MiniSoloDieci' && window.game.scene.isActive('MiniSaggio')) out.push('saggio rimasto attivo');
-        if (s === 'MiniSoloDieci' && (m.count || m.real > 3 || m.flatK || m.catanOn || m.lState === 'final')) out.push('stato di SOLO DIECI rimasto dal giro prima');
+        if (s === 'MiniSoloDieci' && (m.sCount > 6 || m.beccato > 1 || m.real > 3 || m.flatK || m.catanOn || m.lState === 'final')) out.push('stato di SOLO DIECI rimasto dal giro prima');
         return out;
       }, c.scene);
       msg.push(...extra.map(x => `${giro}° giro: ${x}`));
