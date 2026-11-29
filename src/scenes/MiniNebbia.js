@@ -368,7 +368,7 @@ export class MiniNebbia extends Phaser.Scene {
   startQuad() {
     this.phase = 'quad'; this.inQuad = true; this.elapsed = 0; this.targetX = null;
     this.dist = 0; this.vx = 0; this.calma = Q.calmaStart; this.fumoMs = 0; this.panicMs = 1500;
-    this.obsMs = 1800; this.obstacles = []; this.bumpMs = 0; this.stage = '';
+    this.obsMs = Q.primoOstacoloMs; this.obstacles = []; this.bumpMs = 0; this.stage = '';
     this.track = this.add.graphics().setDepth(1);
 
     this.quad = this.add.container(W / 2, PLAYER_Y).setDepth(6);
@@ -445,7 +445,7 @@ export class MiniNebbia extends Phaser.Scene {
 
     // buche (sulla traccia, verso un bordo) e sassi (fuori)
     this.obsMs -= dt;
-    if (this.obsMs <= 0 && this.elapsed > 1500) {
+    if (this.obsMs <= 0 && this.elapsed > Q.primoOstacoloMs) {
       this.obsMs = Phaser.Math.Between(Q.ostacoloEvery[0], Q.ostacoloEvery[1]);
       const u = this.dist + PLAYER_Y + 30, cx = this.lineX(u), w = this.lineW(u);
       const onTrack = Math.random() < 0.6;

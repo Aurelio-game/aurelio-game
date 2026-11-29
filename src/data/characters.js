@@ -62,6 +62,7 @@ export const BOSS = {
   throwEvery: 1300,   // ogni quanto lancia un invito (casetta)
   spawnEvery: 750,    // ogni quanto cade un oggetto per terra mentre c'è lei
   talkEvery: 3800,    // ogni quanto dice una delle sue frasi
+  speedUp: 1.1,       // mentre c'è lei il gioco va più veloce del 10% (caduta, oggetti e inviti)
   dim: 0x6e6a90,      // quanto si oscura lo scenario (tinta della strada)
   // cosa cade per terra mentre c'è lei (pesi relativi). In 10 s cadono ~13 oggetti:
   // ~5 pizze, ~3,5 metro, ~3,5 tra focacce e panzerotti, ogni tanto una racchetta (niente microfono).
@@ -138,7 +139,7 @@ export const QUAD = {
   accel: 5,               // inerzia dello sterzo: più basso = più "pesante"
   traccia: [50, 32],      // larghezza della traccia: all'inizio e alla fine (px)
   curve: [0, 80],         // ampiezza delle curve: all'inizio e alla fine (px)
-  calmaStart: 35,         // barra della tranquillità (0-100) all'inizio
+  calmaStart: 5,          // barra della tranquillità (0-100) all'inizio: quasi vuota (la strada iniziale è dritta)
   calmaSu: 8,             // sulla traccia sale di tanto al secondo
   calmaGiu: 12,           // fuori traccia scende di tanto al secondo
   buca: 22,               // quanto toglie una buca o un sasso
@@ -146,6 +147,7 @@ export const QUAD = {
   fumoMs: 3500,           // quanto deve durare la siga per vincere
   fumoMin: 65,            // se durante la siga la barra scende sotto, la siga cade
   ostacoloEvery: [1100, 1600],
+  primoOstacoloMs: 3500,  // il primo ostacolo arriva dopo (la barra parte quasi vuota: serve tempo per riempirla)
   lineePanico: ['PIANO AURÉ!'],
   // dopo la siga (Lollo è zen): la strada si allarga e vanno superati Antonio e Francesco,
   // sullo stesso quad, lentissimi e dritti. Se li tamponi Lollo perde la siga: perso.
@@ -179,10 +181,11 @@ export const PORTAFOGLIO = {
   barca: {
     walkSpeed: 100,         // velocità di Aurelio sul ponte (px/s)
     reach: 38,              // distanza di consegna da Antonio (px)
-    spillRate: 85,          // Camparino perso al secondo camminando durante il rollio (su 100)
+    spillRate: 120,         // Camparino perso al secondo camminando durante il rollio (su 100)
+    warnSpill: 30,          // ...e camminando nella seconda metà del preavviso (la prua è già alta)
     lightWaves: 1,          // la prima onda è leggera (serve a imparare)
-    lightPower: 0.5,        // ...e fanno perdere la metà
-    warnMs: [1100, 900],    // preavviso (prua che si alza): prima onda / dopo
+    lightPower: 0.75,       // ...e fa perdere un po' meno
+    warnMs: [1100, 750],    // preavviso (prua che si alza): prima onda / dopo
     rollMs: 1000,           // durata del rollio (pericolo)
     calmMs: [1300, 1900],   // tratto calmo tra due onde (3-4 passi)
     resumeCalmMs: 600,      // calma quando si riparte dopo una gag (poi arriva il preavviso dell'onda)
@@ -230,7 +233,7 @@ export const CHEERS = {
   beats: [
     { talk: 3200, say: "HO CONOSCIUTO UNA TIPA\nL'ALTRO GIORNO..." },
     { toast: true, reach: 900, drink: 2200, tutorial: true },
-    { talk: 2000, say: 'DOVREMMO FARE\nUN PAINTBALL' },
+    { talk: 2000, say: 'INSOMMA LE HO PRESO\nUN SALAMINO' },
     { fake: 1400 },
     { talk: 1200 },
     { toast: true, reach: 650, drink: 1800 },
@@ -259,7 +262,7 @@ export const CHEERS = {
   filler: [
     { talk: 1400, say: 'SE CIAO CUMBÉ!' },
     { fake: 1200 },
-    { talk: 1600, say: 'DOVREMMO FARE\nUN PAINTBALL' },
+    { talk: 1600, say: 'INSOMMA LE HO PRESO\nUN SALAMINO' },
     { fake: 1200 }
   ],
   mancatoLine: 'AURI?! IL CIN!',            // cin sbagliato (in ritardo o mai premuto) - provvisoria
@@ -311,7 +314,7 @@ export const SOLODIECI = {
 
 // Mini-gioco di Sergio, FASE 2: IL SAGGIO (si arriva qui solo se Aurelio ha vinto "Solo sette").
 // Sfida ritmica: Ludo balla la sua coreografia, Sergio la segue da solo, Aurelio lo controlla il giocatore.
-// 4 pulsanti (corsie): 0 SCIMMIONE (tieni), 1 SPINTA (tocca), 2 ARCOBALENO (tocca: salto della foto + arcobaleno), 3 QUADRATO (tieni: si disegna un quadrato a terra coi piedi).
+// 4 pulsanti (corsie): 0 SCIMMIONE (tieni), 1 SPINTA (tocca), 2 SALTO (tocca: salto della foto + arcobaleno), 3 QUADRATO (tieni: si disegna un quadrato a terra coi piedi).
 // Tutti i numeri sono provvisori: si cambiano qui durante le prove.
 export const SAGGIO = {
   beatMs: 500,            // 120 BPM
@@ -331,7 +334,7 @@ export const SAGGIO = {
     [42, 1], [43, 2], [44, 1], [45, 2], [46, 3, 2], [49, 1], [50, 2], [51, 1], [52, 2], [54, 0, 4],
     [60, 2]
   ],
-  mosse: ['SCIMMIONE', 'SPINTA', 'ARCOBALENO', 'QUADRATO'],
+  mosse: ['SCIMMIONE', 'SPINTA', 'SALTO', 'QUADRATO'],
   // Transizione (stanza di Aurelio)
   javierLine: 'AURELIO, IL SAGGIO!',
   conto: ['5!', '6!', '7!', '8!'],                 // Ludo conta prima di partire
@@ -345,9 +348,9 @@ export const BURRACO = {
   durationMs: 45000,
   // fasi: da quando (ms), ogni quanto nasce un oggetto, velocità di caduta (px/s), probabilità di un gruppo di 2
   phases: [
-    { from: 0,     every: 900, speed: 78,  group: 0 },
-    { from: 12000, every: 700, speed: 95,  group: 0.25 },
-    { from: 32000, every: 560, speed: 118, group: 0.35 }
+    { from: 0,     every: 900, speed: 98,  group: 0 },      // velocità +25% (29/11, era troppo facile)
+    { from: 12000, every: 700, speed: 119, group: 0.25 },
+    { from: 32000, every: 560, speed: 148, group: 0.35 }
   ],
   // pesi di comparsa. cut = va tagliato
   weights: { pinella: 31, jolly: 6, ticket: 9, certificato: 6, numero: 26, mail: 11, specchietto: 8 },

@@ -462,8 +462,10 @@ export class MiniPortafoglio extends Phaser.Scene {
         this.aur.x += this.dir * Math.min(Math.abs(dx) - B.reach + 0.01, B.walkSpeed * s);
       }
       // rollio + camminare = il Camparino trabocca
-      if (this.walking && this.wave.st === 'roll') {
-        this.camparino = Math.max(0, this.camparino - B.spillRate * this.wave.power * s);
+      // (anche camminando nella seconda metà del preavviso se ne perde un po': la prua è già alta)
+      const spill = !this.walking ? 0 : this.wave.st === 'roll' ? B.spillRate : (this.wave.st === 'warn' && this.wave.t > this.wave.ms / 2) ? B.warnSpill : 0;
+      if (spill) {
+        this.camparino = Math.max(0, this.camparino - spill * this.wave.power * s);
         this.dropMs -= dt; if (this.dropMs <= 0) { this.dropMs = 90; this.spillDrop(); }
         if (this.camparino <= 0) { this.boatLost(); return; }
       }

@@ -4,7 +4,7 @@
 // Sfida ritmica sul palco: Ludo balla la sua coreografia, Sergio segue la sequenza da solo,
 // il giocatore controlla solo Aurelio con 4 pulsanti colorati (un segnale per mossa scende verso la linea).
 //   0 SCIMMIONE (nota lunga: Aurelio attraversa il palco e torna)   1 SPINTA (tocco)
-//   2 ARCOBALENO (tocco: salto della foto + arcobaleno sopra la testa)                                       3 QUADRATO (nota lunga: box step)
+//   2 SALTO (tocco: salto della foto + arcobaleno sopra la testa)                                       3 QUADRATO (nota lunga: box step)
 import { W, H, txt } from '../util.js';
 import { sfx } from '../sfx.js';
 import { SAGGIO as C, SOLODIECI } from '../data/characters.js';
@@ -26,7 +26,7 @@ const SPD = (HIT_Y - HWY_TOP) / C.leadMs;       // px al ms
 const LANE_COL = [0x8a5a2a, 0x3a82c0, 0x3a8a3a, 0xc0392b];
 const LANE_HI = [0xc08a4a, 0x6ab0e8, 0x6cc46c, 0xe86a5a];
 const LANE_CSS = ['#e0a868', '#6ab0e8', '#8bd650', '#ff8a7a'];
-const BTN_LBL = ['SCIMMIONE', 'SPINTA', 'ARCOBALENO', 'QUADRATO'];
+const BTN_LBL = ['SCIMMIONE', 'SPINTA', 'SALTO', 'QUADRATO'];
 const RAINBOW = [0xe23b2e, 0xf08a24, 0xf4d03f, 0x8bd650, 0x3a82c0, 0x8a4ac0];
 const KEYS = { LEFT: 0, DOWN: 1, UP: 2, RIGHT: 3, D: 0, F: 1, J: 2, K: 3 };
 
@@ -189,12 +189,12 @@ export class MiniSaggio extends Phaser.Scene {
     const ICON = [
       ['..........XX', 'X.........X.', 'XX.......XX.', '.XXX...XXXX.', '.XXXXXXXXXX.', '..XXXXXXXX..', '....XXXX....'],   // banana (scimmione)
       ['.X.X.X...', '.X.X.X.X.', '.X.X.X.X.', '.XXXXXXX.', 'XXXXXXXX.', 'XXXXXXXX.', '.XXXXXXX.', '.XXXXXX..', '..XXXXX..', '..XXXXX..'],   // mano aperta (spinta)
-      null,                                                                                                // arcobaleno: disegnato ad archi
+      ['X....XX....X', '.X...XX...X.', '..X......X..', '...XXXXXX...', '....XXXX....', '....XXXX....', 'XXXXX..XX...', '.........X..', '........X...'],   // sagoma del salto (come la foto)
       ['XXXXXXXXX', 'X.......X', 'X.......X', 'X.......X', 'X.......X', 'X.......X', 'X.......X', 'X.......X', 'XXXXXXXXX'] // quadrato
     ];
     const hex = c => '#' + c.toString(16).padStart(6, '0');
     const icon = (c, lane, cx, cy, s) => {
-      if (lane === 2) {
+      if (lane === -1) {
         const cols = ['#e23b2e', '#f4d03f', '#6ab0e8'];
         cols.forEach((col, i) => { c.strokeStyle = col; c.lineWidth = s; c.beginPath(); c.arc(cx, cy + 2 * s, (4.5 - i * 1.2) * s, Math.PI, Math.PI * 2); c.stroke(); });
         return;

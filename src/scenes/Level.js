@@ -100,7 +100,7 @@ export class Level extends Phaser.Scene {
     // Comparsa oggetti
     this.spawnMs -= dt;
     if (this.spawnMs <= 0) {
-      if (this.boss && !this.boss.leaving) { this.spawnRandom(fall, BOSS.weights); this.spawnMs = BOSS.spawnEvery; }
+      if (this.boss && !this.boss.leaving) { this.spawnRandom(fall, BOSS.weights); this.spawnMs = BOSS.spawnEvery / BOSS.speedUp; }
       else { this.spawnRandom(fall); this.spawnMs = Math.max(450, 950 - this.elapsed / 1000 * 9); }
     }
     // mentre c'è la Maggipinto non arrivano amici
@@ -120,7 +120,7 @@ export class Level extends Phaser.Scene {
     }
   }
 
-  fallSpeed() { return Math.min(LEVEL.startSpeed + this.elapsed / 1000 * LEVEL.accel, LEVEL.maxSpeed); }
+  fallSpeed() { return Math.min(LEVEL.startSpeed + this.elapsed / 1000 * LEVEL.accel, LEVEL.maxSpeed) * (this.boss && !this.boss.leaving ? BOSS.speedUp : 1); }
   score() { return Math.floor(this.distance) + this.bonus; }
 
   movePlayer(dt) {
@@ -603,7 +603,7 @@ export class Level extends Phaser.Scene {
     b.x = W / 2 + Math.sin(this.elapsed / 650) * 80;
     b.time += dt; b.throwMs -= dt; b.talkMs -= dt;
     if (b.throwMs <= 0 && b.y > 60) {
-      b.throwMs = BOSS.throwEvery;
+      b.throwMs = BOSS.throwEvery / BOSS.speedUp;
       const it = this.items.create(b.x, b.y + 30, 'invito').setScale(2);
       it.kind = 'invito';
       it.setVelocity((this.player.x - b.x) * 0.35, 150 + fall * 0.35);

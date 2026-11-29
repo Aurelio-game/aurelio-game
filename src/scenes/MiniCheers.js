@@ -641,7 +641,7 @@ export class MiniCheers extends Phaser.Scene {
     pint.setPosition(W / 2, H / 2 - 22).setScale(4).setDepth(51);
     if (win) {
       g.add(txt(this, W / 2, H / 2 - 86, 'FUGA RIUSCITA!', 12, '#f4d03f'));
-      g.add(txt(this, W / 2, H / 2 + 22, 'E LA MATTINA DOPO...\nIL TORNEO DI BURRACO!', 7, '#bfe3f0'));
+      g.add(txt(this, W / 2, H / 2 + 22, 'E LA MATTINA DOPO...', 7, '#bfe3f0'));
     } else {
       g.add(txt(this, W / 2, H / 2 - 86, 'SERATA INFINITA', 12, '#ff6b5b'));
       g.add(txt(this, W / 2, H / 2 + 14, this.standalone ? 'GIORGIO E CAIMAN\nTI HANNO PRESO' : 'ESCI SBRONZO:\nTUTTO ONDEGGIA', 7, '#c8b49a'));
