@@ -3,8 +3,8 @@
 // Dalla finestra si vede Carlos, l'aquila, vestito elegante.
 // Sfida ritmica sul palco: Ludo balla la sua coreografia, Sergio segue la sequenza da solo,
 // il giocatore controlla solo Aurelio con 4 pulsanti colorati (un segnale per mossa scende verso la linea).
-//   0 SCIMMIONE (nota lunga: Aurelio attraversa il palco e torna)   1 SPINTA ARCOBALENO (tocco)
-//   2 SALTO DELLA FOTO (tocco)                                       3 QUADRATO (nota lunga: box step)
+//   0 SCIMMIONE (nota lunga: Aurelio attraversa il palco e torna)   1 SPINTA (tocco)
+//   2 ARCOBALENO (tocco: salto della foto + arcobaleno sopra la testa)                                       3 QUADRATO (nota lunga: box step)
 import { W, H, txt } from '../util.js';
 import { sfx } from '../sfx.js';
 import { SAGGIO as C, SOLODIECI } from '../data/characters.js';
@@ -26,7 +26,7 @@ const SPD = (HIT_Y - HWY_TOP) / C.leadMs;       // px al ms
 const LANE_COL = [0x8a5a2a, 0x3a82c0, 0x3a8a3a, 0xc0392b];
 const LANE_HI = [0xc08a4a, 0x6ab0e8, 0x6cc46c, 0xe86a5a];
 const LANE_CSS = ['#e0a868', '#6ab0e8', '#8bd650', '#ff8a7a'];
-const BTN_LBL = ['SCIMMIONE', 'ARCOBALENO', 'SALTO', 'QUADRATO'];
+const BTN_LBL = ['SCIMMIONE', 'SPINTA', 'ARCOBALENO', 'QUADRATO'];
 const RAINBOW = [0xe23b2e, 0xf08a24, 0xf4d03f, 0x8bd650, 0x3a82c0, 0x8a4ac0];
 const KEYS = { LEFT: 0, DOWN: 1, UP: 2, RIGHT: 3, D: 0, F: 1, J: 2, K: 3 };
 
@@ -66,9 +66,9 @@ const POSE = {
   // scimmione: accucciato, gambe larghe, braccia penzoloni che dondolano
   monkey: ph => { const s = Math.sin(ph * Math.PI * 2), b = Math.abs(s);
     return pose({ dy: 9 + b * 2, hL: P(-12 + s * 6, 27 + b * 2), hR: P(12 + s * 6, 27 - b * 2), fL: P(-13, b * 3 * (s > 0)), fR: P(13, b * 3 * (s < 0)) }); },
-  // spinta arcobaleno: le braccia si aprono in alto a V, l'arcobaleno appare sopra la testa tra le mani
+  // spinta: le due braccia spinte in avanti (verso il pubblico), mani aperte; niente arcobaleno
   push: k => { const e = ease(clamp01(k / 0.25));
-    return pose({ dy: 2 * e, hL: lp(P(-11, 24), P(-25, -24), e), hR: lp(P(11, 24), P(25, -24), e), fL: P(-10, 0), fR: P(10, 0), big: e }); },
+    return pose({ dy: 2 * e, hL: lp(P(-11, 24), P(-17, 8), e), hR: lp(P(11, 24), P(17, 8), e), fL: P(-9, 0), fR: P(8, 0), big: e }); },
   // salto della foto: breve salto, al culmine braccia aperte in alto e gambe divaricate
   jump: k => { const air = Math.sin(clamp01(k) * Math.PI), star = clamp01((air - 0.25) / 0.55);
     const crouch = (k < 0.12 || k > 0.88) ? 5 : 0, up = air * 26;
@@ -188,13 +188,13 @@ export class MiniSaggio extends Phaser.Scene {
     if (this.textures.exists('sg_note0')) return;
     const ICON = [
       ['..........XX', 'X.........X.', 'XX.......XX.', '.XXX...XXXX.', '.XXXXXXXXXX.', '..XXXXXXXX..', '....XXXX....'],   // banana (scimmione)
+      ['.X.X.X...', '.X.X.X.X.', '.X.X.X.X.', '.XXXXXXX.', 'XXXXXXXX.', 'XXXXXXXX.', '.XXXXXXX.', '.XXXXXX..', '..XXXXX..', '..XXXXX..'],   // mano aperta (spinta)
       null,                                                                                                // arcobaleno: disegnato ad archi
-      ['X....XX....X', '.X...XX...X.', '..X......X..', '...XXXXXX...', '....XXXX....', '....XXXX....', 'XXXXX..XX...', '.........X..', '........X...'],   // sagoma del salto (come la foto)
       ['XXXXXXXXX', 'X.......X', 'X.......X', 'X.......X', 'X.......X', 'X.......X', 'X.......X', 'X.......X', 'XXXXXXXXX'] // quadrato
     ];
     const hex = c => '#' + c.toString(16).padStart(6, '0');
     const icon = (c, lane, cx, cy, s) => {
-      if (lane === 1) {
+      if (lane === 2) {
         const cols = ['#e23b2e', '#f4d03f', '#6ab0e8'];
         cols.forEach((col, i) => { c.strokeStyle = col; c.lineWidth = s; c.beginPath(); c.arc(cx, cy + 2 * s, (4.5 - i * 1.2) * s, Math.PI, Math.PI * 2); c.stroke(); });
         return;
@@ -418,8 +418,7 @@ export class MiniSaggio extends Phaser.Scene {
     } else {
       n.done = true; n.img?.destroy(); n.img = null;
       this.aMove = { lane, t0: t, dur: 520 };
-      if (lane === 1) { this.rainbowMs = 650; sfx.sparkle(); }
-      if (lane === 2) sfx.whoosh();
+      if (lane === 2) { this.rainbowMs = 650; sfx.whoosh(); sfx.sparkle(); }   // arcobaleno = salto della foto + arcobaleno
     }
     this.refreshHud();
   }
@@ -721,7 +720,7 @@ export class MiniSaggio extends Phaser.Scene {
   }
 
   float(x, y, s, col) {
-    const f = txt(this, x, y, s, 6, col).setDepth(16);
+    const f = txt(this, x, y, s, 7, col).setStroke('#1a1423', 2).setDepth(16);
     this.tweens.add({ targets: f, y: y - 18, alpha: 0, delay: 250, duration: 380, onComplete: () => f.destroy() });
   }
 
@@ -755,14 +754,14 @@ export class MiniSaggio extends Phaser.Scene {
     this.bubbles = {};
     const win = this.win_, ov = this.acc >= C.ovationAt;
     const g = this.add.container(0, 0).setDepth(70);
-    g.add(this.add.rectangle(W / 2, H / 2, W - 30, 262, OUT, 0.95).setStrokeStyle(3, win ? 0x3a8a3a : 0xc0392b));
-    g.add(txt(this, W / 2, H / 2 - 104, win ? (ov ? 'STANDING\nOVATION!' : 'APPLAUSI!') : 'FISCHI...', 12, win ? '#f4d03f' : '#ff6b5b'));
-    g.add(txt(this, W / 2, H / 2 - 60, 'APPLAUSI ' + Math.round(this.acc * 100) + '%', 9, '#ffffff'));
-    g.add(txt(this, W / 2, H / 2 - 32, 'PERFETTE ' + this.counts.perfect + '   BENE ' + this.counts.good + '\nMANCATE ' + this.counts.miss + '   SERIE MAX ' + this.bestCombo, 6, '#bfe3f0'));
-    g.add(this.add.image(W / 2, H / 2 - 6, win ? 'ludo_occhiolino' : 'ludo_triste').setScale(2.5).setCrop(0, 0, 16, 15).setOrigin(0.5, 0));
-    if (win) { if (!this.standalone) g.add(txt(this, W / 2, H / 2 + 54, '+' + SOLODIECI.reward.points + ' PUNTI', 9, '#f4d03f')); }
-    else g.add(txt(this, W / 2, H / 2 + 54, this.standalone ? 'LUDO NON È CONTENTA' : 'NEL LIVELLO: DOMS\n(NON PUOI MANGIARE)', 7, '#c8b49a'));
-    const go = txt(this, W / 2, H / 2 + 100, 'TOCCA PER CONTINUARE', 7, '#f08a24'); g.add(go);
+    g.add(this.add.rectangle(W / 2, H / 2, W - 24, 290, OUT, 0.95).setStrokeStyle(3, win ? 0x3a8a3a : 0xc0392b));
+    g.add(txt(this, W / 2, H / 2 - 114, win ? (ov ? 'STANDING\nOVATION!' : 'APPLAUSI!') : 'FISCHI...', 13, win ? '#f4d03f' : '#ff6b5b'));
+    g.add(txt(this, W / 2, H / 2 - 74, 'APPLAUSI ' + Math.round(this.acc * 100) + '%', 10, '#ffffff'));
+    g.add(txt(this, W / 2, H / 2 - 34, 'PERFETTE  ' + this.counts.perfect + '\nBENE  ' + this.counts.good + '\nMANCATE  ' + this.counts.miss, 8, '#bfe3f0').setStroke('#1a1423', 2));
+    g.add(this.add.image(W / 2, H / 2 - 4, win ? 'ludo_occhiolino' : 'ludo_triste').setScale(2.5).setCrop(0, 0, 16, 15).setOrigin(0.5, 0));
+    if (win) { if (!this.standalone) g.add(txt(this, W / 2, H / 2 + 62, '+' + SOLODIECI.reward.points + ' PUNTI', 10, '#f4d03f')); }
+    else g.add(txt(this, W / 2, H / 2 + 64, this.standalone ? 'LUDO NON È CONTENTA' : 'NEL LIVELLO: DOMS\n(NON PUOI MANGIARE)', 8, '#c8b49a').setStroke('#1a1423', 2));
+    const go = txt(this, W / 2, H / 2 + 112, 'TOCCA PER CONTINUARE', 8, '#f08a24'); g.add(go);
     this.tweens.add({ targets: go, alpha: 0.3, duration: 450, yoyo: true, repeat: -1 });
     g.setAlpha(0).setY(30);
     this.tweens.add({ targets: g, alpha: 1, y: 0, duration: 250, ease: 'Back.out' });

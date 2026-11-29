@@ -311,7 +311,7 @@ export const SOLODIECI = {
 
 // Mini-gioco di Sergio, FASE 2: IL SAGGIO (si arriva qui solo se Aurelio ha vinto "Solo sette").
 // Sfida ritmica: Ludo balla la sua coreografia, Sergio la segue da solo, Aurelio lo controlla il giocatore.
-// 4 pulsanti (corsie): 0 SCIMMIONE (tieni), 1 SPINTA ARCOBALENO (tocca), 2 SALTO DELLA FOTO (tocca), 3 QUADRATO (tieni: si disegna un quadrato a terra coi piedi).
+// 4 pulsanti (corsie): 0 SCIMMIONE (tieni), 1 SPINTA (tocca), 2 ARCOBALENO (tocca: salto della foto + arcobaleno), 3 QUADRATO (tieni: si disegna un quadrato a terra coi piedi).
 // Tutti i numeri sono provvisori: si cambiano qui durante le prove.
 export const SAGGIO = {
   beatMs: 500,            // 120 BPM
@@ -331,7 +331,7 @@ export const SAGGIO = {
     [42, 1], [43, 2], [44, 1], [45, 2], [46, 3, 2], [49, 1], [50, 2], [51, 1], [52, 2], [54, 0, 4],
     [60, 2]
   ],
-  mosse: ['SCIMMIONE', 'SPINTA\nARCOBALENO', 'SALTO\nDELLA FOTO', 'QUADRATO'],
+  mosse: ['SCIMMIONE', 'SPINTA', 'ARCOBALENO', 'QUADRATO'],
   // Transizione (stanza di Aurelio)
   javierLine: 'AURELIO, IL SAGGIO!',
   conto: ['5!', '6!', '7!', '8!'],                 // Ludo conta prima di partire
