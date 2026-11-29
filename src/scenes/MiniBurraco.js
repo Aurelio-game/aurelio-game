@@ -260,21 +260,20 @@ export class MiniBurraco extends Phaser.Scene {
     this.phase = 'intro'; this.canGo = false;
     this.morningBox?.destroy();
     const g = this.add.container(0, 0).setDepth(60);
-    g.add(this.add.rectangle(W / 2, H / 2, W - 24, 330, 0x1a1423, 0.96).setStrokeStyle(3, 0xf4d03f));
+    g.add(this.add.rectangle(W / 2, H / 2 + 2, W - 24, 350, 0x1a1423, 0.96).setStrokeStyle(3, 0xf4d03f));
     g.add(txt(this, W / 2, 92, 'IL TORNEO\nDI BURRACO', 11, '#f4d03f'));
-    g.add(txt(this, W / 2, 134, 'TAGLIA CON UNO SWIPE', 7, '#ff6b5b'));
-    [['bu_numero', 'NUMERI'], ['bu_mail', 'MAIL\nLAVORO'], ['bu_specchietto', 'SPECCHIETTO\nSIGNORA']].forEach(([k, l], i) => {
-      const x = 58 + i * 77;
-      g.add(this.add.image(x, 164, k).setScale(2)); g.add(txt(this, x, 194, l, 5, '#ffffff'));
-    });
-    g.add(txt(this, W / 2, 222, 'LASCIA CADERE', 7, '#8bd650'));
-    [['bu_pinella_cuori', 'PINELLE\n+20'], ['bu_jolly', 'JOLLY\n+50'], ['bu_ticket', 'FREE\nDRINK'], ['bu_certificato', 'CERTIFICATO\nMALATTIA']].forEach(([k, l], i) => {
-      const x = 40 + i * 63;
-      g.add(this.add.image(x, 252, k).setScale(2)); g.add(txt(this, x, 284, l, 5, '#ffffff'));
-    });
-    g.add(txt(this, W / 2, 318, '3 TICKET = FREE DRINK TIME\n5 CARTE DI FILA = BURRACO!', 6, '#bfe3f0'));
-    g.add(txt(this, W / 2, 346, 'BATTI LE AVVERSARIE AI PUNTI', 6, '#ff9ecb'));
-    const go = txt(this, W / 2, 374, 'TOCCA PER PARTIRE', 7, '#f08a24'); g.add(go);
+    // leggenda in righe "icona + nome" (scritte a 8 px: sotto si leggono male)
+    const row = (k, label, y) => {
+      const im = this.add.image(46, y, k); im.setScale(Math.min(1.6, 20 / im.height));
+      g.add(im); g.add(txt(this, 66, y, label, 8, '#ffffff', 0).setStroke('#1a1423', 2).setOrigin(0, 0.5));
+    };
+    g.add(txt(this, W / 2, 122, 'TAGLIA CON UNO SWIPE', 8, '#ff6b5b').setStroke('#1a1423', 2));
+    [['bu_numero', 'NUMERI'], ['bu_mail', 'MAIL DI LAVORO'], ['bu_specchietto', 'SPECCHIETTO SIGNORA']].forEach(([k, l], i) => row(k, l, 144 + i * 22));
+    g.add(txt(this, W / 2, 218, 'LASCIA CADERE', 8, '#8bd650').setStroke('#1a1423', 2));
+    [['bu_pinella_cuori', 'PINELLE +20'], ['bu_jolly', 'JOLLY +50'], ['bu_ticket', 'FREE DRINK'], ['bu_certificato', 'CERTIFICATO MALATTIA']].forEach(([k, l], i) => row(k, l, 240 + i * 22));
+    g.add(txt(this, W / 2, 334, '3 TICKET = FREE DRINK\n5 CARTE DI FILA = BURRACO!', 7, '#bfe3f0').setStroke('#1a1423', 2));
+    g.add(txt(this, W / 2, 362, 'BATTI LE AVVERSARIE', 8, '#ff9ecb').setStroke('#1a1423', 2));
+    const go = txt(this, W / 2, 388, 'TOCCA PER PARTIRE', 7, '#f08a24'); g.add(go);
     this.tweens.add({ targets: go, alpha: 0.2, duration: 450, yoyo: true, repeat: -1 });
     this.introBox = g;
     this.time.delayedCall(600, () => { this.canGo = true; });
