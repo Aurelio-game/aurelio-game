@@ -4,7 +4,7 @@
 // Sfida ritmica sul palco: Ludo balla la sua coreografia, Sergio segue la sequenza da solo,
 // il giocatore controlla solo Aurelio con 4 pulsanti colorati (un segnale per mossa scende verso la linea).
 //   0 SCIMMIONE (nota lunga: Aurelio attraversa il palco e torna)   1 SPINTA ARCOBALENO (tocco)
-//   2 SALTO DELLA FOTO (tocco)                                       3 MARCIA (nota lunga)
+//   2 SALTO DELLA FOTO (tocco)                                       3 QUADRATO (nota lunga: box step)
 import { W, H, txt } from '../util.js';
 import { sfx } from '../sfx.js';
 import { SAGGIO as C, SOLODIECI } from '../data/characters.js';
@@ -26,7 +26,7 @@ const SPD = (HIT_Y - HWY_TOP) / C.leadMs;       // px al ms
 const LANE_COL = [0x8a5a2a, 0x3a82c0, 0x3a8a3a, 0xc0392b];
 const LANE_HI = [0xc08a4a, 0x6ab0e8, 0x6cc46c, 0xe86a5a];
 const LANE_CSS = ['#e0a868', '#6ab0e8', '#8bd650', '#ff8a7a'];
-const BTN_LBL = ['SCIMMIONE', 'ARCOBALENO', 'SALTO', 'MARCIA'];
+const BTN_LBL = ['SCIMMIONE', 'ARCOBALENO', 'SALTO', 'QUADRATO'];
 const RAINBOW = [0xe23b2e, 0xf08a24, 0xf4d03f, 0x8bd650, 0x3a82c0, 0x8a4ac0];
 const KEYS = { LEFT: 0, DOWN: 1, UP: 2, RIGHT: 3, D: 0, F: 1, J: 2, K: 3 };
 
@@ -66,17 +66,22 @@ const POSE = {
   // scimmione: accucciato, gambe larghe, braccia penzoloni che dondolano
   monkey: ph => { const s = Math.sin(ph * Math.PI * 2), b = Math.abs(s);
     return pose({ dy: 9 + b * 2, hL: P(-12 + s * 6, 27 + b * 2), hR: P(12 + s * 6, 27 - b * 2), fL: P(-13, b * 3 * (s > 0)), fR: P(13, b * 3 * (s < 0)) }); },
-  // spinta: le due braccia spinte in avanti (verso il pubblico), mani aperte
+  // spinta arcobaleno: le braccia si aprono in alto a V, l'arcobaleno appare sopra la testa tra le mani
   push: k => { const e = ease(clamp01(k / 0.25));
-    return pose({ dy: 2 * e, hL: lp(P(-11, 24), P(-19, 17), e), hR: lp(P(11, 24), P(19, 17), e), fL: P(-9, 0), fR: P(8, 0), big: e }); },
+    return pose({ dy: 2 * e, hL: lp(P(-11, 24), P(-25, -24), e), hR: lp(P(11, 24), P(25, -24), e), fL: P(-10, 0), fR: P(10, 0), big: e }); },
   // salto della foto: breve salto, al culmine braccia aperte in alto e gambe divaricate
   jump: k => { const air = Math.sin(clamp01(k) * Math.PI), star = clamp01((air - 0.25) / 0.55);
-    const crouch = (k < 0.12 || k > 0.88) ? 5 : 0;
-    return pose({ dy: -air * 26 + crouch, hL: lp(P(-11, 20), P(-24, -24), star), hR: lp(P(11, 20), P(24, -24), star),
-      fL: P(lerp(-6, -17, star), air * 26), fR: P(lerp(6, 17, star), air * 26) }); },
-  // marcia sul posto: ginocchia alternate, braccia che oscillano
-  march: ph => { const u = Math.sin(ph * Math.PI * 2), l = Math.max(0, u), r = Math.max(0, -u);
-    return pose({ dy: -Math.abs(u), hL: P(-11, 20 - r * 12), hR: P(11, 20 - l * 12), fL: P(-6, l * 14), fR: P(6, r * 14) }); },
+    const crouch = (k < 0.12 || k > 0.88) ? 5 : 0, up = air * 26;
+    return pose({ dy: -up + crouch, hL: lp(P(-11, 20), P(-27, -26), star), hR: lp(P(11, 20), P(27, -30), star),
+      fL: P(lerp(-6, -30, star), up + 24 * star), fR: P(lerp(6, 13, star), up + 3 * star) }); },
+  // quadrato (box step): 4 passi che disegnano un quadrato a terra. y negativa = piede in avanti (verso il pubblico)
+  box: ph => {
+    const p = clamp01(ph) * 4, i = Math.min(3, Math.floor(p)), f = ease(p - i);
+    const a = BOX[i], b = BOX[i + 1], lift = Math.sin(f * Math.PI) * 5, moveL = a.L.x !== b.L.x || a.L.y !== b.L.y;
+    const L = lp(a.L, b.L, f), R = lp(a.R, b.R, f);
+    if (moveL) L.y += lift; else R.y += lift;
+    const sw = Math.sin(clamp01(ph) * Math.PI * 4);
+    return pose({ dx: (L.x + R.x) / 4, dy: 2, hL: P(-14, 12 + sw * 3), hR: P(14, 12 - sw * 3), fL: L, fR: R }); },
   tada: () => pose({ hL: P(-20, -26), hR: P(20, -26), fL: P(-9, 0), fR: P(9, 0) }),
   stumble: k => { const s = Math.sin(k * Math.PI * 6);
     return pose({ dx: s * 2, dy: 4, hL: P(-20, -6 + s * 6), hR: P(20, -6 - s * 6), fL: P(-9, 0), fR: P(4, 2) }); },
@@ -89,6 +94,11 @@ const POSE = {
   tee:     () => pose({ hL: P(-25, 2), hR: P(25, 2), fL: P(-11, 0), fR: P(11, 0) }),
   vogue:   () => pose({ hL: P(-4, -22), hR: P(16, 10), fL: P(-4, 0), fR: P(9, 0) }),
 };
+// i 4 angoli del quadrato: destro incrocia davanti, sinistro dietro a sinistra, destro dietro a destra, sinistro torna
+const BOX = [
+  { L: P(-6, 0), R: P(6, 0) }, { L: P(-6, 0), R: P(-3, -6) }, { L: P(-12, 5), R: P(-3, -6) },
+  { L: P(-12, 5), R: P(10, 5) }, { L: P(-6, 0), R: P(6, 0) }
+];
 const LUDO_SEQ = ['clap', 'hipL', 'pointUp', 'hipR', 'wave', 'tee', 'vogue', 'tada'];
 function lerpPose(a, b, k) {
   const o = {};
@@ -110,7 +120,7 @@ export class MiniSaggio extends Phaser.Scene {
     this.held = [null, null, null, null];
     this.ptrLane = new Map();
     this.ax = A_HOME; this.aMove = null; this.aReturn = null; this.aStumble = 0; this.rainbowMs = 0;
-    this.lFace = null; this.lFaceMs = 0; this.sShake = 0; this.endPose = null;
+    this.lFace = null; this.lFaceMs = 0; this.sShake = 0; this.endPose = null; this.sqFade = 0;
     this.mStep = 0; this.musicOn = false; this.counted = -1;
     // sequenza fissa -> note con i tempi in ms (dall'inizio della partita)
     const B = C.beatMs;
@@ -134,7 +144,8 @@ export class MiniSaggio extends Phaser.Scene {
     this.sHead = this.add.image(0, 0, 'sergio_testa').setScale(HS).setOrigin(0.5, 1).setDepth(4.5);
     this.gA = this.add.graphics().setDepth(8);
     this.aHead = this.add.image(0, 0, 'aurelio_testa').setScale(HS).setOrigin(0.5, 1).setDepth(9);
-    this.gR = this.add.graphics().setDepth(9.5);  // arcobaleno: davanti ad Aurelio (le braccia spingono verso il pubblico)
+    this.gR = this.add.graphics().setDepth(8.5);  // arcobaleno: sopra la testa di Aurelio, tra le mani alzate
+    this.gQ = this.add.graphics().setDepth(7);    // quadrato disegnato a terra
     this.gN = this.add.graphics().setDepth(12);   // scie delle note lunghe
     this.bubbles = {};
 
@@ -178,8 +189,8 @@ export class MiniSaggio extends Phaser.Scene {
     const ICON = [
       ['..........XX', 'X.........X.', 'XX.......XX.', '.XXX...XXXX.', '.XXXXXXXXXX.', '..XXXXXXXX..', '....XXXX....'],   // banana (scimmione)
       null,                                                                                                // arcobaleno: disegnato ad archi
-      ['.XX....XXX.', 'XXXXXXXXXXX', 'XXXX...XXXX', 'XXX.....XXX', 'XXX..X..XXX', 'XXXX...XXXX', 'XXXXXXXXXXX'],   // macchina fotografica
-      ['XX.......', 'XXX......', 'XXX...XX.', 'XXX..XXX.', '.X...XXX.', 'XX...XXX.', 'XX....X..', '.....XX..', '.....XX..'] // impronte (marcia)
+      ['X....XX....X', '.X...XX...X.', '..X......X..', '...XXXXXX...', '....XXXX....', '....XXXX....', 'XXXXX..XX...', '.........X..', '........X...'],   // sagoma del salto (come la foto)
+      ['XXXXXXXXX', 'X.......X', 'X.......X', 'X.......X', 'X.......X', 'X.......X', 'X.......X', 'X.......X', 'XXXXXXXXX'] // quadrato
     ];
     const hex = c => '#' + c.toString(16).padStart(6, '0');
     const icon = (c, lane, cx, cy, s) => {
@@ -253,8 +264,8 @@ export class MiniSaggio extends Phaser.Scene {
     this.btns = []; this.btnLbl = []; this.btnName = [];
     for (let i = 0; i < 4; i++) {
       const b = this.add.rectangle(LANE_X[i], BTN_Y, BTN_W, BTN_H, LANE_COL[i]).setStrokeStyle(3, OUT).setDepth(11);
-      this.add.image(LANE_X[i], BTN_Y - 6, 'sg_icon' + i).setDepth(13);
-      this.btnName.push(txt(this, LANE_X[i], BTN_Y + 20, BTN_LBL[i], 5, '#ffffff').setDepth(13));
+      this.add.image(LANE_X[i], BTN_Y - 2, 'sg_icon' + i).setScale(1.2).setDepth(13);
+      this.btnName.push(txt(this, LANE_X[i], BTN_Y + 21, '', 6, '#ffffff').setDepth(13));   // pulsanti solo con icona: i nomi sono nella spiegazione
       this.btns.push(b);
       this.btnLbl.push(txt(this, LANE_X[i], BTN_Y + 20, '', 7, '#ffffff').setDepth(14));
     }
@@ -263,7 +274,7 @@ export class MiniSaggio extends Phaser.Scene {
   drawHud() {
     this.add.rectangle(W / 2, 12, W, 24, OUT, 0.9).setDepth(20);
     txt(this, 52, 12, 'IL SAGGIO', 7, '#f4d03f').setDepth(21);
-    txt(this, 136, 12, 'APPLAUSI', 5, '#ff9ecb').setDepth(21);
+    txt(this, 128, 12, 'APPLAUSI', 6, '#ff9ecb').setStroke('#1a1423', 2).setDepth(21);
     this.add.rectangle(208, 12, 104, 10, OUT).setStrokeStyle(1, 0x6e6a76).setDepth(21);
     this.applBar = this.add.rectangle(157, 12, 0, 6, 0xf4d03f).setOrigin(0, 0.5).setDepth(22);
     this.add.rectangle(157 + 102 * C.winAt, 12, 2, 10, 0xffffff).setDepth(23);   // minimo per vincere
@@ -331,16 +342,16 @@ export class MiniSaggio extends Phaser.Scene {
     const g = this.add.container(0, 0).setDepth(60);
     g.add(this.add.rectangle(W / 2, H / 2, W - 24, 360, OUT, 0.96).setStrokeStyle(3, 0xf4d03f));
     g.add(txt(this, W / 2, 80, 'IL SAGGIO', 13, '#f4d03f'));
-    g.add(txt(this, W / 2, 106, 'BALLA CON LUDO E SERGIO', 6, '#ffffff'));
-    g.add(txt(this, W / 2, 128, 'PREMI IL PULSANTE QUANDO\nIL SEGNALE ARRIVA ALLA LINEA', 6, '#bfe3f0'));
+    g.add(txt(this, W / 2, 104, 'BALLA CON LUDO E SERGIO', 7, '#ffffff').setStroke('#1a1423', 2));
+    g.add(txt(this, W / 2, 130, 'PREMI QUANDO IL SEGNALE\nARRIVA ALLA LINEA', 7, '#bfe3f0').setStroke('#1a1423', 2));
     const how = ['TIENI PREMUTO', 'TOCCA', 'TOCCA', 'TIENI PREMUTO'];
     C.mosse.forEach((m, i) => {
       const y = 170 + i * 42;
       g.add(this.add.image(46, y, 'sg_note' + i + (i === 0 || i === 3 ? 'h' : '')).setScale(1));
-      g.add(txt(this, 70, y - 6, m.replace('\n', ' '), 6, LANE_CSS[i], 0).setOrigin(0, 0.5));
-      g.add(txt(this, 70, y + 8, how[i], 5, i === 0 || i === 3 ? '#f4d03f' : '#ffffff', 0).setOrigin(0, 0.5));
+      g.add(txt(this, 68, y - 7, m.replace('\n', ' '), 8, LANE_CSS[i], 0).setStroke('#1a1423', 2).setOrigin(0, 0.5));
+      g.add(txt(this, 68, y + 9, how[i], 7, i === 0 || i === 3 ? '#f4d03f' : '#ffffff', 0).setStroke('#1a1423', 2).setOrigin(0, 0.5));
     });
-    g.add(txt(this, W / 2, 340, 'NOTE LUNGHE: TIENI FINO ALLA\nFINE DELLA SCIA, POI MOLLA', 6, '#f4d03f'));
+    g.add(txt(this, W / 2, 340, 'NOTE LUNGHE: TIENI FINO\nALLA FINE DELLA SCIA', 7, '#f4d03f').setStroke('#1a1423', 2));
     const go = txt(this, W / 2, 380, 'TOCCA PER PARTIRE', 7, '#f08a24'); g.add(go);
     this.tweens.add({ targets: go, alpha: 0.2, duration: 450, yoyo: true, repeat: -1 });
     this.introBox = g;
@@ -546,6 +557,8 @@ export class MiniSaggio extends Phaser.Scene {
     this.drawPuppet(this.gA, this.aHead, this.ax, FRONT_GY, apz, { shirt: 0xf4f1ea, sleeves: true, legs: 0x3d5a8a, shin: 0x3d5a8a, shoe: 0x222222 });
     this.gR.clear();
     if (this.rainbowMs > 0) this.drawRainbow(apz);
+    if (this.aMove?.lane !== 3 && this.sqFade > 0) { this.sqFade = Math.max(0, this.sqFade - 0.04); this.gQ.setAlpha(this.sqFade); if (!this.sqFade) this.gQ.clear(); }
+    else if (this.aMove?.lane === 3) this.gQ.setAlpha(1);
 
     this.drawNotes();
     for (const [who, b] of Object.entries(this.bubbles)) this.placeBubble(who, b);
@@ -560,7 +573,7 @@ export class MiniSaggio extends Phaser.Scene {
       if (n.lane === 0) return POSE.monkey(Math.max(0, t - n.t) / C.beatMs / 2);
       if (n.lane === 1) return POSE.push(clamp01(k));
       if (n.lane === 2) return POSE.jump(clamp01(k));
-      return POSE.march(Math.max(0, t - n.t) / C.beatMs / 2);
+      return POSE.box(clamp01(k));
     }
     return POSE.groove(((t / C.beatMs) % 1 + 1) % 1);
   }
@@ -580,12 +593,23 @@ export class MiniSaggio extends Phaser.Scene {
         this.ax = lerp(A_HOME, A_FAR, ease(tri));
         return POSE.monkey(Math.max(0, t - m.t0) / C.beatMs / 2);
       }
-      if (m.lane === 3) return POSE.march(Math.max(0, t - m.t0) / C.beatMs / 2);
+      if (m.lane === 3) { this.drawSquare(clamp01(k)); return POSE.box(clamp01(k)); }
       if (k <= 1) return m.lane === 1 ? POSE.push(k) : POSE.jump(k);
       this.aMove = null;
     }
     if (this.aReturn) { this.stepReturn(); return POSE.groove(((this.t / 300) % 1)); }
     return this.phase === 'play' ? POSE.groove(((t / C.beatMs) % 1 + 1) % 1) : POSE.groove((this.t / 1000 + 0.25) % 1);
+  }
+
+  // Quadrato: gli spigoli si disegnano a terra sotto Aurelio, uno per passo, poi sfumano
+  drawSquare(k) {
+    const g = this.gQ; g.clear();
+    const x = A_HOME, y = FRONT_GY - 1, w = 16, h = 4;
+    const pts = [P(x - w, y - h), P(x + w, y - h), P(x + w, y + h), P(x - w, y + h), P(x - w, y - h)];
+    const n = k * 4;
+    g.lineStyle(3, 0xffffff, 0.9);
+    for (let i = 0; i < 4 && i < n; i++) { const e = lp(pts[i], pts[i + 1], Math.min(1, n - i)); g.lineBetween(pts[i].x, pts[i].y, e.x, e.y); }
+    this.sqFade = 1;
   }
 
   stepReturn() {
@@ -630,10 +654,10 @@ export class MiniSaggio extends Phaser.Scene {
     const cx = (hL.x + hR.x) / 2, cy = (hL.y + hR.y) / 2, R = Math.abs(hR.x - hL.x) / 2;
     const a = Math.min(1, this.rainbowMs / 200);
     RAINBOW.forEach((col, i) => {
-      const r = R - i * 3;
+      const r = R + 2 - i * 3;
       if (r <= 1) return;
       const pts = [];
-      for (let k = 0; k <= 16; k++) { const an = Math.PI + Math.PI * k / 16; pts.push(P(cx + Math.cos(an) * r, cy + Math.sin(an) * r * 0.75)); }
+      for (let k = 0; k <= 16; k++) { const an = Math.PI + Math.PI * k / 16; pts.push(P(cx + Math.cos(an) * r, cy + Math.sin(an) * r * 0.9)); }
       g.lineStyle(3, col, a).strokePoints(pts);
     });
     if (Math.random() < 0.3) {
