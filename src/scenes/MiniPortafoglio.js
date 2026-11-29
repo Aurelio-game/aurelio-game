@@ -293,11 +293,11 @@ export class MiniPortafoglio extends Phaser.Scene {
     this.gGirls = this.add.graphics();
     this.girlStep = 0; this.girlMs = B.passoMs; this.girlWrong = false;
     this.world.add([this.vitto, this.robi, this.gGirls]);
-    this.caiman = this.add.image(B.caimanX, DECK_Y, 'caiman_costume').setScale(2).setOrigin(0.5, 1);
+    this.elia = this.add.image(B.eliaX, DECK_Y, 'elia_costume').setScale(2).setOrigin(0.5, 1);
     this.ant = this.add.image(B.antonioX, DECK_Y, 'antonio_ballo1').setScale(2).setOrigin(0.5, 1);
     this.aur = this.add.image(B.aurelioX, DECK_Y, 'aurelio').setScale(2).setOrigin(0.5, 1);
     this.gArms = this.add.graphics();
-    this.world.add([this.caiman, this.ant, this.aur, this.gArms]);
+    this.world.add([this.elia, this.ant, this.aur, this.gArms]);
     this.drawSeaFront();
 
     // HUD: bicchiere grande (si svuota insieme a quello in mano), segnale dell'onda, freccia verso Antonio
@@ -627,7 +627,7 @@ export class MiniPortafoglio extends Phaser.Scene {
     this.time.delayedCall(ms, () => { if (this.bubbles[who] === t) { t.destroy(); delete this.bubbles[who]; } });
   }
   placeBubble(who, t) {
-    const o = { ant: this.ant, aur: this.aur, caiman: this.caiman }[who];
+    const o = { ant: this.ant, aur: this.aur, elia: this.elia }[who];
     const x = Phaser.Math.Clamp(o.x, this.camX + t.width / 2 + 6, this.camX + W - t.width / 2 - 6);
     t.setPosition(x, Math.max(DECK_Y - 120 + t.height, o.y - 58));
   }
@@ -687,14 +687,14 @@ export class MiniPortafoglio extends Phaser.Scene {
     this.tweens.add({ targets: this, offer: 1, duration: 220 });
     this.antReach = 0;
     this.tweens.add({ targets: this, antReach: this.aur.x < this.ant.x ? 1 : -1, duration: 350, delay: 200 });
-    this.time.delayedCall(800, () => {                                                       // vede Caiman
+    this.time.delayedCall(800, () => {                                                       // vede Elia
       this.antReach = 0;
       this.bubble('ant', '!', 500, '#f4d03f', 12);
       sfx.tone([880, 1175], 0.06, 'square', 0.05);
     });
     this.time.delayedCall(1250, () => {                                                      // corre da lui, passando accanto ad Aurelio
       this.camFollow = 'antonio';
-      this.tweens.add({ targets: this.ant, x: B.caimanX - 36, duration: 900, ease: 'Sine.inOut' });
+      this.tweens.add({ targets: this.ant, x: B.eliaX - 36, duration: 900, ease: 'Sine.inOut' });
       this.tweens.add({ targets: this.ant, y: DECK_Y - 5, duration: 110, yoyo: true, repeat: 3 });
       this.tweens.add({ targets: this, offer: 0, duration: 200 });
     });

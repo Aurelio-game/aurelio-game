@@ -191,14 +191,14 @@ export const PORTAFOGLIO = {
     impeccabile: 80,        // da qui in su: "CAMPARINO IMPECCABILE"
     goccio: 25,             // sotto: "HAI SALVATO IL GHIACCIO"
     // posizioni sul ponte (x nel mondo; poppa a sinistra = 0, prua a destra)
-    lunghezza: 600, aurelioX: 480, antonioX: 290, macarenaX: 220, caimanX: 520, poppaX: 56,
+    lunghezza: 600, aurelioX: 480, antonioX: 290, macarenaX: 220, eliaX: 520, poppaX: 56,
     vittoX: 132, robiX: 178,   // Vitto e Robi ballano la Macarena verso poppa
     passoMs: 420               // durata di un passo della Macarena
   },
   // 1a gag: Vitto e Robi sbagliano il terzo passo della Macarena (alzano la mano sinistra)
   balloLines: ['Sto da Dio!'],   // lo dice correndo verso poppa, prima di "HYYY HA!"
   macarenaLines: ['Andiamo ragazze, il terzo\npasso è palmo destro\nverso l\'alto!', 'Robi... Vitto...\nle basi!'],
-  saintBarth: 'Caiman, ma quello\nè un Saint Barth?',
+  saintBarth: 'Elia, ma quello\nè un Saint Barth?',
   hyyyha: 'HYYY HA!',
   karaoke: 'Ragazzi,\nstasera Karaoke',
   reward: { points: 300 },       // vinto: +300 e camparini al posto degli spritz per sempre
