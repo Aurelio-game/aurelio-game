@@ -41,15 +41,19 @@ export const OBSTACLES = {
 export const DONKEY = { rideMs: 3000, wideMs: 6000, rideSpeed: 0.55, wideSpeed: 0.85 };
 
 // Livello principale: velocità
-export const LEVEL = { startSpeed: 110, accel: 3.5, maxSpeed: 230 };
+export const LEVEL = { startSpeed: 110, accel: 3.5, maxSpeed: 230, startLives: 3, maxLives: 5 };
+
+// Paloma: il cocktail più raro del gioco, ridà una vita (fino a LEVEL.maxLives)
+export const PALOMA = { label: 'PALOMA! +1 VITA', fullLabel: 'PALOMA! VITE AL MASSIMO', fullPoints: 100, aura: 0x7fffd4 };
 
 // Stampelle rosse dopo la roccia
 export const CRUTCHES = { ms: 6000, speed: 0.5, label: 'IN STAMPELLE...' };
 
 // Probabilità di comparsa (pesi relativi) nel livello principale
 export const SPAWN_WEIGHTS = {
-  pizza: 26, roccia: 26, asino: 2,
-  spritz: 7, birra: 7, racchetta: 1.5, microfono: 1.5 // super-poteri dimezzati (28/11)
+  pizza: 26, roccia: 26, asino: 1,               // asino dimezzato (01/12): ~1 al minuto, è una sorpresa
+  spritz: 7, birra: 7, racchetta: 1.5, microfono: 1.5, // super-poteri dimezzati (28/11)
+  paloma: 0.4                                       // la più rara: ~1 ogni 2 minuti
 };
 
 // Maggipinto: il boss che non esce mai di casa. Ha 4 vite (cuori): se ne va solo quando le finisce.

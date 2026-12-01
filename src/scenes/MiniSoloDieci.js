@@ -798,7 +798,7 @@ export class MiniSoloDieci extends Phaser.Scene {
     this.tweens.add({ targets: cnt, v: this.real, delay: 400, duration: 700, onUpdate: () => realT.setText(String(Math.round(cnt.v))) });
     if (win) {
       g.add(txt(this, W / 2, H / 2 + 24, this.voto(), 9, this.real <= C.voti[0][0] ? '#8bd650' : this.real <= C.voti[1][0] ? '#f08a24' : '#ff6b5b'));
-      g.add(txt(this, W / 2, H / 2 + 50, 'E LA SERA...\nIL SAGGIO DI LUDO!', 7, '#bfe3f0'));
+      g.add(txt(this, W / 2, H / 2 + 50, 'E LA SERA...', 7, '#bfe3f0'));
       const go = txt(this, W / 2, H / 2 + 100, 'TOCCA PER CONTINUARE', 7, '#f08a24');
       g.add(go); this.tweens.add({ targets: go, alpha: 0.3, duration: 450, yoyo: true, repeat: -1 });
     } else {

@@ -1,6 +1,6 @@
 import { W, H, txt, PLAYER_Y, FOG_R, save } from '../util.js';
 import { sfx } from '../sfx.js';
-import { FRIENDS, BOOSTERS, OBSTACLES, CRUTCHES, DONKEY, LEVEL, SPAWN_WEIGHTS, BOSS, MONTAGNA, NEBBIA, PORTAFOGLIO, KARAOKE, CHEERS, SOLODIECI, BURRACO } from '../data/characters.js';
+import { FRIENDS, BOOSTERS, OBSTACLES, CRUTCHES, DONKEY, LEVEL, SPAWN_WEIGHTS, BOSS, MONTAGNA, NEBBIA, PORTAFOGLIO, KARAOKE, CHEERS, SOLODIECI, BURRACO, PALOMA } from '../data/characters.js';
 
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
@@ -8,7 +8,7 @@ export class Level extends Phaser.Scene {
   constructor() { super('Level'); }
 
   create() {
-    this.elapsed = 0; this.distance = 0; this.bonus = 0; this.lives = 3;
+    this.elapsed = 0; this.distance = 0; this.bonus = 0; this.lives = LEVEL.startLives;
     this.effects = {}; this.hurtMs = 0; this.spawnMs = 600; this.pendingBirre = 0;
     this.friendsFound = []; this.beaten = []; this.nextFriendAt = 9000; this.lastFriend = null;
     this.boss = null; this.nextBossAt = BOSS.firstAt; this.bossLine = null; this.ticketPunch = false;
@@ -55,7 +55,7 @@ export class Level extends Phaser.Scene {
     this.add.rectangle(W / 2, 12, W, 24, 0x1a1423, 0.6).setDepth(20);
     this.scoreText = txt(this, 8, 12, '0', 8, '#f4d03f', 0).setOrigin(0, 0.5).setDepth(21);
     this.hearts = [];
-    for (let i = 0; i < 5; i++) this.hearts.push(this.add.image(W - 12 - i * 13, 12, 'cuore').setScale(1.3).setDepth(21));
+    for (let i = 0; i < LEVEL.maxLives; i++) this.hearts.push(this.add.image(W - 12 - i * 13, 12, 'cuore').setScale(1.3).setDepth(21));
     this.effectText = txt(this, W / 2, 62, '', 7, '#bfe3f0').setDepth(21).setWordWrapWidth(W - 20).setOrigin(0.5, 0);
 
     // Leggenda amici: facce scure finché non li batti, poi si colorano
@@ -67,13 +67,69 @@ export class Level extends Phaser.Scene {
     });
     this.refreshHearts();
 
-    // Cartello stradale: siamo in viale Lombardia
+    // Leggenda iniziale: il gioco parte al primo tocco
+    this.frozen = true; this.physics.pause();
+    this.showStartLegend();
+  }
+
+  // icona alta circa h px, qualunque sia la dimensione dello sprite
+  icon(x, y, key, h = 20) { const im = this.add.image(x, y, key); return im.setScale(h / im.height); }
+
+  showStartLegend() {
+    const g = this.add.container(0, 0).setDepth(40);
+    const top = H / 2 - 150;
+    g.add(this.add.rectangle(W / 2, H / 2 - 20, W - 20, 300, 0x1a1423, 0.93).setStrokeStyle(3, 0xf4d03f));
+    g.add(txt(this, W / 2, top + 14, 'COME SI GIOCA', 11, '#f4d03f'));
+    const row = (y, key, label, col) => {
+      g.add(this.icon(56, y, key, 22));
+      g.add(txt(this, 78, y, label, 8, col, 0).setOrigin(0, 0.5));
+    };
+    g.add(txt(this, W / 2, top + 42, 'EVITA', 9, '#ff6b5b'));
+    row(top + 66, 'pizza', 'PIZZA DI HAKIM', '#ffffff');
+    row(top + 94, 'roccia', 'RETREAT AZIENDALE', '#ffffff');
+    g.add(txt(this, W / 2, top + 124, 'PRENDI', 9, '#8bd650'));
+    row(top + 148, 'microfono', 'KARAOKE', '#ffffff');
+    row(top + 176, 'racchetta', 'RACCHETTA', '#ffffff');
+    g.add(txt(this, W / 2, top + 208, 'BATTI TUTTI GLI AMICI!', 9, '#f4d03f'));
+    const fk = Object.keys(FRIENDS);
+    fk.forEach((k, i) => g.add(this.icon(W / 2 + (i - (fk.length - 1) / 2) * 30, top + 236, k, 24)));
+    const go = txt(this, W / 2, top + 274, 'TOCCA PER INIZIARE', 8, '#f08a24');
+    g.add(go); this.tweens.add({ targets: go, alpha: 0.3, duration: 450, yoyo: true, repeat: -1 });
+    let started = false;
+    const start = () => {
+      if (started) return; started = true;
+      g.destroy(); this.targetX = null;
+      this.frozen = false; this.physics.resume();
+      this.showSign();
+    };
+    this.time.delayedCall(300, () => {   // piccolo ritardo: evita di saltare la leggenda per sbaglio
+      this.input.once('pointerup', start);
+      this.input.keyboard?.once('keydown', start);
+    });
+  }
+
+  // Cartello stradale: siamo in viale Lombardia
+  showSign() {
     const sign = this.add.container(W / 2, H / 2 - 50).setDepth(30);
-    sign.add(this.add.rectangle(0, 0, 196, 42, 0xf4f1ea).setStrokeStyle(3, 0x1a1423));
-    sign.add(this.add.text(0, -6, 'VIALE LOMBARDIA', { fontFamily: 'PressStart', fontSize: '9px', color: '#1a1423' }).setOrigin(0.5).setResolution(4));
-    sign.add(this.add.text(0, 10, 'MILANO', { fontFamily: 'PressStart', fontSize: '6px', color: '#5a4030' }).setOrigin(0.5).setResolution(4));
+    sign.add(this.add.rectangle(0, 0, 250, 56, 0xf4f1ea).setStrokeStyle(3, 0x1a1423));
+    sign.add(this.add.text(0, -8, 'VIALE LOMBARDIA', { fontFamily: 'PressStart', fontSize: '14px', color: '#1a1423' }).setOrigin(0.5).setResolution(4));
+    sign.add(this.add.text(0, 14, 'MILANO', { fontFamily: 'PressStart', fontSize: '9px', color: '#5a4030' }).setOrigin(0.5).setResolution(4));
     const hint = txt(this, W / 2, H - 50, 'TRASCINA QUI\nIL DITO', 9).setDepth(30);
-    this.tweens.add({ targets: [hint, sign], alpha: 0, delay: 2200, duration: 600, onComplete: () => { hint.destroy(); sign.destroy(); } });
+    this.tweens.add({ targets: [hint, sign], alpha: 0, delay: 2500, duration: 600, onComplete: () => { hint.destroy(); sign.destroy(); } });
+  }
+
+  // Leggenda della Maggipinto: compare quando entra e sparisce da sola (niente tocco)
+  showBossLegend() {
+    const g = this.add.container(0, 0).setDepth(24);
+    const y = H / 2 + 10;
+    g.add(this.add.rectangle(W / 2, y, W - 30, 104, 0x1a1423, 0.85).setStrokeStyle(2, 0xff9ecb));
+    g.add(txt(this, W / 2, y - 36, 'EVITA LE TENTAZIONI!', 8, '#ff6b5b'));
+    ['invito', 'pizza', 'focaccia', 'panzerotto'].forEach((k, i) => g.add(this.icon(W / 2 + (i - 1.5) * 34, y - 12, k, 20)));
+    g.add(this.icon(36, y + 28, 'metro', 24));
+    g.add(txt(this, 54, y + 28, 'PRENDI LA METRO\nPER SCAPPARE!', 8, '#8bd650', 0).setOrigin(0, 0.5));
+    g.setAlpha(0);
+    this.tweens.add({ targets: g, alpha: 1, duration: 250 });
+    this.tweens.add({ targets: g, alpha: 0, delay: 3800, duration: 500, onComplete: () => g.destroy() });
   }
 
   // ---------- ciclo di gioco ----------
@@ -222,6 +278,7 @@ export class Level extends Phaser.Scene {
     if (kind === 'asino') it.body.setSize(18, 10).setOffset(2, 4);
     if (kind === 'metro') it.body.setSize(12, 12).setOffset(1, 1);   // conta il cartello, non il palo
     if (BOOSTERS[kind]?.aura) this.addAura(it, tex, BOOSTERS[kind].aura);
+    if (kind === 'paloma') this.addAura(it, tex, PALOMA.aura);
   }
 
   // Racchetta e microfono: alone colorato e oggetto che gira sull'asse verticale.
@@ -310,6 +367,21 @@ export class Level extends Phaser.Scene {
       return;
     }
 
+    if (k === 'paloma') {   // la più rara: +1 vita (anche con i DOMS, è troppo preziosa)
+      sfx.win();
+      if (this.lives < LEVEL.maxLives) {
+        this.lives++; this.refreshHearts();
+        const h = this.hearts[this.lives - 1];
+        this.tweens.add({ targets: h, scale: 2.6, duration: 180, yoyo: true, repeat: 1 });
+        this.floatText(it.x, it.y, PALOMA.label, '#7fffd4');
+      } else {
+        this.addBonus(PALOMA.fullPoints);
+        this.floatText(it.x, it.y, PALOMA.fullLabel, '#7fffd4');
+      }
+      it.destroy();
+      return;
+    }
+
     if (BOOSTERS[k]) {
       if (this.effects.doms) { // DOMS: non riesce a prendere cibo e drink, gli rimbalzano via
         it.bounced = true; it.setVelocity(Phaser.Math.Between(-160, 160), -260);
@@ -378,7 +450,9 @@ export class Level extends Phaser.Scene {
 
   addBonus(n) { this.bonus += this.effects.double ? n * 2 : n; }
 
-  refreshHearts() { this.hearts.forEach((h, i) => h.setVisible(i < this.lives)); }
+  refreshHearts() {   // cuori pieni = vite; quelli scuri = vite che si possono ancora recuperare
+    this.hearts.forEach((h, i) => { if (i < this.lives) h.clearTint().setAlpha(1); else h.setTint(0x3a3040).setAlpha(0.6); });
+  }
 
   floatText(x, y, s, color) {
     const t = txt(this, Phaser.Math.Clamp(x, 70, W - 70), y, s, 7, color).setDepth(25);
@@ -425,7 +499,7 @@ export class Level extends Phaser.Scene {
       if (res.win) {
         const R = MONTAGNA.reward;
         this.addBonus(R.points + (res.bonus || 0));
-        this.lives = Math.min(this.lives + R.life, this.hearts.length); this.refreshHearts();
+        this.lives = Math.min(this.lives + R.life, LEVEL.maxLives); this.refreshHearts();
         this.effects.ski = R.skiMs;
         this.floatText(p.x, p.y - 50, 'SCI-BLASTER!', '#bfe3f0');
       } else {
@@ -543,6 +617,7 @@ export class Level extends Phaser.Scene {
     this.tweens.add({ targets: b, y: 78, duration: 1100, ease: 'Bounce.out' });
     this.bossSay(pick(BOSS.enterLines));
     this.refreshBossHearts();
+    if (!this.bossTipShown) { this.bossTipShown = true; this.time.delayedCall(600, () => this.showBossLegend()); }
     // Aurelio tira fuori il biglietto della metro
     this.time.delayedCall(700, () => { if (this.boss === b && !b.leaving) this.floatText(this.player.x, this.player.y - 40, 'BIGLIETTO PRONTO!', '#bfe3f0'); });
   }

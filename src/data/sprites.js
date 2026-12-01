@@ -12,7 +12,8 @@ export const PALETTE = {
   "C": "#d4142a", "D": "#7a0a18", "N": "#d9a520", "M": "#9a6a3a", "P": "#5e3a1c", "W": "#ffffff",
   "E": "#7a4a2e", "F": "#5c351f",
   "O": "#c0607a", "Y": "#dcdce6",
-  "X": "#8e2a3e", "U": "#5e1a2a", "I": "#8c5f45", "i": "#b88566"
+  "X": "#8e2a3e", "U": "#5e1a2a", "I": "#8c5f45", "i": "#b88566",
+  "1": "#ff7f7a", "2": "#ffc0b0"
 };
 
 export const SPRITES = {
@@ -646,6 +647,22 @@ export const SPRITES = {
     "............x..",
     "LLLwwwwwwwwwRo.",
     "LLLwwwwwwwwwoR."
+  ],
+  "paloma": [
+    "........y...",
+    ".......y....",
+    "..WWWWyWWW..",
+    "..G222y22GVV",
+    "..G111y11VVV",
+    "..G1W1y11GV.",
+    "..G111y11G..",
+    "..G11W111G..",
+    "..G111111G..",
+    "..G1W1111G..",
+    "..G111111G..",
+    "..G1111W1G..",
+    "..GGGGGGGG..",
+    "...GGGGGG..."
   ],
   "cuore": [
     ".rr.rr.",
