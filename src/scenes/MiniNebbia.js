@@ -62,13 +62,13 @@ export class MiniNebbia extends Phaser.Scene {
   intro() {
     const f = FRIENDS.lollo;
     const g = this.add.container(0, 0).setDepth(40);
-    g.add(this.add.rectangle(W / 2, H / 2, W - 30, 230, 0x1a1423, 0.95).setStrokeStyle(3, 0xf4d03f));
-    g.add(this.add.image(W / 2, H / 2 - 62, 'lollo').setScale(4));
-    g.add(this.add.image(W / 2 + 24, H / 2 - 44, 'sigaretta').setScale(2.5));
-    g.add(txt(this, W / 2, H / 2 - 2, f.name, 14, '#f4d03f'));
-    g.add(txt(this, W / 2, H / 2 + 24, '"' + f.line + '"', 8, '#ffffff'));
-    g.add(txt(this, W / 2, H / 2 + 52, 'NELLA NEBBIA SI VEDE\nPOCO... OCCHIO!', 7, '#bfe3f0'));
-    const go = txt(this, W / 2, H / 2 + 86, 'TOCCA PER PARTIRE', 7, '#f08a24');
+    g.add(this.add.rectangle(W / 2, H / 2, W - 30, 270, 0x1a1423, 0.95).setStrokeStyle(3, 0xf4d03f));
+    g.add(this.add.image(W / 2, H / 2 - 84, 'lollo').setScale(4));
+    g.add(this.add.image(W / 2 + 24, H / 2 - 66, 'sigaretta').setScale(2.5));
+    g.add(txt(this, W / 2, H / 2 - 30, f.name, 14, '#f4d03f'));
+    g.add(txt(this, W / 2, H / 2 - 6, '"' + f.line + '"', 8, '#ffffff'));
+    g.add(txt(this, W / 2, H / 2 + 42, 'QUANDO SQUILLA,\nVAI DA QUEL LATO.\nPRENDI IL TELEFONO ' + N.grabsToWin + ' VOLTE.\nEVITA BIRRE, SIGHE E\nNOTE DEL TRIBUNALE.', 7, '#bfe3f0'));
+    const go = txt(this, W / 2, H / 2 + 108, 'TOCCA PER PARTIRE', 7, '#f08a24');
     g.add(go);
     this.tweens.add({ targets: go, alpha: 0.2, duration: 450, yoyo: true, repeat: -1 });
     this.introBox = g;
@@ -134,8 +134,6 @@ export class MiniNebbia extends Phaser.Scene {
     this.spawnMs = 900; this.windMs = N.ventoEvery; this.insultMs = 3500;
     this.ph = { state: 'wait', ms: N.primoSquilloMs };
     this.grabs = 0; this.updateGrabs();
-    const hint = txt(this, W / 2, PLAYER_Y - 80, 'QUANDO SQUILLA, IL TELEFONO\nRICOMPARE DA QUELLA PARTE.\nPRENDILO ' + N.grabsToWin + ' VOLTE: SCIVOLA!\nEVITA LE NOTE DEL TRIBUNALE!', 7, '#ffffff').setDepth(25);
-    this.tweens.add({ targets: hint, alpha: 0, delay: 3400, duration: 400, onComplete: () => hint.destroy() });
   }
 
   update(t, dt) {

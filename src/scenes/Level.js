@@ -78,7 +78,7 @@ export class Level extends Phaser.Scene {
   showStartLegend() {
     const g = this.add.container(0, 0).setDepth(40);
     const top = H / 2 - 150;
-    g.add(this.add.rectangle(W / 2, H / 2 - 20, W - 20, 300, 0x1a1423, 0.93).setStrokeStyle(3, 0xf4d03f));
+    g.add(this.add.rectangle(W / 2, H / 2 - 4, W - 20, 332, 0x1a1423, 0.93).setStrokeStyle(3, 0xf4d03f));
     g.add(txt(this, W / 2, top + 14, 'COME SI GIOCA', 11, '#f4d03f'));
     const row = (y, key, label, col) => {
       g.add(this.icon(56, y, key, 22));
@@ -90,10 +90,14 @@ export class Level extends Phaser.Scene {
     g.add(txt(this, W / 2, top + 124, 'PRENDI', 9, '#8bd650'));
     row(top + 148, 'microfono', 'KARAOKE', '#ffffff');
     row(top + 176, 'racchetta', 'RACCHETTA', '#ffffff');
-    g.add(txt(this, W / 2, top + 208, 'BATTI TUTTI GLI AMICI!', 9, '#f4d03f'));
+    // drink: solo le icone di spritz e birra, senza nomi
+    g.add(this.icon(44, top + 206, 'spritz', 22));
+    g.add(this.icon(68, top + 206, 'birra', 22));
+    g.add(txt(this, 86, top + 206, 'BEVI LUNGO LA VIA!', 8, '#ffffff', 0).setOrigin(0, 0.5));
+    g.add(txt(this, W / 2, top + 240, 'BATTI TUTTI GLI AMICI!', 9, '#f4d03f'));
     const fk = Object.keys(FRIENDS);
-    fk.forEach((k, i) => g.add(this.icon(W / 2 + (i - (fk.length - 1) / 2) * 30, top + 236, k, 24)));
-    const go = txt(this, W / 2, top + 274, 'TOCCA PER INIZIARE', 8, '#f08a24');
+    fk.forEach((k, i) => g.add(this.icon(W / 2 + (i - (fk.length - 1) / 2) * 30, top + 268, k, 24)));
+    const go = txt(this, W / 2, top + 306, 'TOCCA PER INIZIARE', 8, '#f08a24');
     g.add(go); this.tweens.add({ targets: go, alpha: 0.3, duration: 450, yoyo: true, repeat: -1 });
     let started = false;
     const start = () => {
@@ -118,18 +122,31 @@ export class Level extends Phaser.Scene {
     this.tweens.add({ targets: [hint, sign], alpha: 0, delay: 2500, duration: 600, onComplete: () => { hint.destroy(); sign.destroy(); } });
   }
 
-  // Leggenda della Maggipinto: compare quando entra e sparisce da sola (niente tocco)
+  // Leggenda della Maggipinto (solo alla sua prima entrata): il gioco si ferma finché non tocchi
   showBossLegend() {
-    const g = this.add.container(0, 0).setDepth(24);
+    if (this.ended) return;
+    this.frozen = true; this.physics.pause(); this.targetX = null;
+    const g = this.add.container(0, 0).setDepth(40);
     const y = H / 2 + 10;
-    g.add(this.add.rectangle(W / 2, y, W - 30, 104, 0x1a1423, 0.85).setStrokeStyle(2, 0xff9ecb));
-    g.add(txt(this, W / 2, y - 36, 'EVITA LE TENTAZIONI!', 8, '#ff6b5b'));
-    ['invito', 'pizza', 'focaccia', 'panzerotto'].forEach((k, i) => g.add(this.icon(W / 2 + (i - 1.5) * 34, y - 12, k, 20)));
-    g.add(this.icon(36, y + 28, 'metro', 24));
-    g.add(txt(this, 54, y + 28, 'PRENDI LA METRO\nPER SCAPPARE!', 8, '#8bd650', 0).setOrigin(0, 0.5));
-    g.setAlpha(0);
-    this.tweens.add({ targets: g, alpha: 1, duration: 250 });
-    this.tweens.add({ targets: g, alpha: 0, delay: 3800, duration: 500, onComplete: () => g.destroy() });
+    g.add(this.add.rectangle(W / 2, y, W - 30, 136, 0x1a1423, 0.93).setStrokeStyle(2, 0xff9ecb));
+    g.add(txt(this, W / 2, y - 50, 'EVITA LE TENTAZIONI!', 8, '#ff6b5b'));
+    ['invito', 'pizza', 'focaccia', 'panzerotto'].forEach((k, i) => g.add(this.icon(W / 2 + (i - 1.5) * 34, y - 26, k, 20)));
+    g.add(this.icon(36, y + 14, 'metro', 24));
+    g.add(txt(this, 54, y + 14, 'PRENDI LA METRO\nPER SCAPPARE!', 8, '#8bd650', 0).setOrigin(0, 0.5));
+    const go = txt(this, W / 2, y + 50, 'TOCCA PER CONTINUARE', 7, '#f08a24');
+    g.add(go); this.tweens.add({ targets: go, alpha: 0.3, duration: 450, yoyo: true, repeat: -1 });
+    let done = false;
+    const resume = () => {
+      if (done) return; done = true;
+      g.destroy(); this.targetX = null;
+      if (this.ended) return;
+      this.frozen = false; this.physics.resume();
+    };
+    // si chiude solo con un tocco nuovo (un dito già appoggiato che si alza non conta)
+    this.time.delayedCall(500, () => {
+      this.input.once('pointerdown', resume);
+      this.input.keyboard?.once('keydown', resume);
+    });
   }
 
   // ---------- ciclo di gioco ----------
@@ -498,8 +515,7 @@ export class Level extends Phaser.Scene {
     if (res.mini === 'javier') {
       if (res.win) {
         const R = MONTAGNA.reward;
-        this.addBonus(R.points + (res.bonus || 0));
-        this.lives = Math.min(this.lives + R.life, LEVEL.maxLives); this.refreshHearts();
+        this.addBonus(R.points + (res.bonus || 0));   // la vita in più è data sotto, come per tutti gli amici
         this.effects.ski = R.skiMs;
         this.floatText(p.x, p.y - 50, 'SCI-BLASTER!', '#bfe3f0');
       } else {
@@ -545,7 +561,11 @@ export class Level extends Phaser.Scene {
         this.floatText(p.x, p.y - 50, 'SGRADEVOLE: -' + PORTAFOGLIO.losePoints, '#ff6b5b');
       }
     }
-    if (res.win) { sfx.boost(); this.markBeaten(res.mini); }
+    if (res.win) {
+      // amico battuto (tutte le fasi vinte): si recupera una vita, fino al massimo
+      this.lives = Math.min(this.lives + 1, LEVEL.maxLives); this.refreshHearts();
+      sfx.boost(); this.markBeaten(res.mini);
+    }
   }
 
   // Ventilatore (premio di Lollo): soffia via di lato pizze, rocce, asini e inviti vicini

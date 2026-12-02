@@ -251,8 +251,8 @@ export class MiniCheers extends Phaser.Scene {
     g.add(this.add.image(W / 2 + 36, H / 2 - 66, 'birra').setScale(2.5));
     g.add(txt(this, W / 2, H / 2 - 18, f.name, 14, '#f4d03f'));
     g.add(txt(this, W / 2, H / 2 + 6, '"' + f.line + '"', 8, '#ffffff'));
-    g.add(txt(this, W / 2, H / 2 + 40, "FINISCI L'ULTIMA BIRRA\nPRIMA CHE ARRIVINO\nGIORGIO E CAIMAN", 7, '#bfe3f0'));
-    g.add(txt(this, W / 2, H / 2 + 76, 'AL TERZO ERRORE\nARRIVANO SUBITO!', 6, '#ff9ecb'));
+    g.add(txt(this, W / 2, H / 2 + 36, 'FINISCI LA BIRRA\nPRIMA CHE ARRIVINO\nGIORGIO E CAIMAN', 7, '#bfe3f0'));
+    g.add(txt(this, W / 2, H / 2 + 74, 'PREMI AL CIN E TIENI\nFINCHE\' BEVE LUI', 7, '#ff9ecb'));
     const go = txt(this, W / 2, H / 2 + 100, 'TOCCA PER PARTIRE', 7, '#f08a24');
     g.add(go);
     this.tweens.add({ targets: go, alpha: 0.2, duration: 450, yoyo: true, repeat: -1 });

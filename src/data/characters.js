@@ -89,7 +89,7 @@ export const MONTAGNA = {
   gateGapStart: 110,     // spazio tra i due pali di una porta (larghe: ci passano anche gli sciatori)
   gateGapEnd: 98,
   gateMinDist: 210,      // distanza minima (px) tra una porta e la successiva
-  freeGap: 44,           // spazio che uno sciatore in porta lascia sempre libero per Aurelio
+  skierFast: [1.35, 1.6], // velocità degli sciatori rispetto alla pista (era 1,6-1,95; dal 02/12 non entrano più nelle porte)
   gatePoints: 20,        // punti per ogni porta (si sommano al premio se vince)
   gatesForBoost: 3,      // porte di fila per il vin brulé
   boostMs: 2500,         // durata vin brulé (invincibile)

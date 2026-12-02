@@ -204,11 +204,11 @@ export class MiniSoloDieci extends Phaser.Scene {
     g.add(this.add.rectangle(W / 2, H / 2, W - 24, 316, OUT, 0.95).setStrokeStyle(3, 0xf4d03f));
     g.add(this.add.image(W / 2, H / 2 - 118, 'sergio').setScale(4));
     g.add(txt(this, W / 2, H / 2 - 70, 'SOLO SETTE', 14, '#f4d03f'));
-    g.add(txt(this, W / 2, H / 2 - 38, 'SERGIO CONTA LA SUA\nSERIE: SEGUILO!', 8, '#ffffff'));
+    g.add(txt(this, W / 2, H / 2 - 38, 'SERGIO FA ' + C.serie + ' RIPETIZIONI:\nTU FANNE IL MENO\nPOSSIBILE', 8, '#ffffff'));
     const rules = this.add.container(0, 0).setAlpha(0);
-    rules.add(txt(this, W / 2, H / 2 + 2, 'TIENI PREMUTO\nPER FARE FLESSIONI', 7, '#bfe3f0'));
-    rules.add(txt(this, W / 2, H / 2 + 34, 'QUANDO SI GIRA\nDEVI MUOVERTI', 7, '#bfe3f0'));
-    rules.add(txt(this, W / 2, H / 2 + 66, 'FANNE IL MENO POSSIBILE\nBECCATO 3 VOLTE = PERSO', 7, '#ff9ecb'));
+    rules.add(txt(this, W / 2, H / 2 + 6, 'TIENI PREMUTO = FLESSIONE', 7, '#bfe3f0'));
+    rules.add(txt(this, W / 2, H / 2 + 34, 'QUANDO SI GIRA DEVI\nESSERE IN MOVIMENTO', 7, '#bfe3f0'));
+    rules.add(txt(this, W / 2, H / 2 + 72, 'BARRA DOMS PIENA O\nBECCATO 3 VOLTE = PERSO', 7, '#ff9ecb'));
     const go = txt(this, W / 2, H / 2 + 118, 'TOCCA PER PARTIRE', 7, '#f08a24').setAlpha(0);
     rules.add(go);
     g.add(rules);

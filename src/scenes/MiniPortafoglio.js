@@ -315,7 +315,7 @@ export class MiniPortafoglio extends Phaser.Scene {
     g.add(this.add.image(W / 2, H / 2 - 128, 'camparino').setScale(3));
     g.add(txt(this, W / 2, H / 2 - 88, "MISSIONE: CONSEGNA IL\nCAMPARINO ALL'ULTRAECCITATO\nANTONIO", 7, '#f4d03f'));
     g.add(txt(this, W / 2, H / 2 - 50, 'TIENI PREMUTO\nPER CAMMINARE', 9, '#ffffff'));
-    g.add(txt(this, W / 2, H / 2 + 4, "SOLLEVA IL DITO\nQUANDO LA BARRA\nDELL'ONDA È PIENA", 8, '#ff9ecb'));
+    g.add(txt(this, W / 2, H / 2 + 4, 'BARRA GIALLA =\nSTA ARRIVANDO\nBARRA ROSSA =\nSTACCA IL DITO', 8, '#ff9ecb'));
     const go = txt(this, W / 2, H / 2 + 60, 'TOCCA PER PARTIRE', 7, '#f08a24');
     g.add(go); this.tweens.add({ targets: go, alpha: 0.2, duration: 450, yoyo: true, repeat: -1 });
     this.boatIntro = g; this.canStart = false;
@@ -788,7 +788,7 @@ export class MiniPortafoglio extends Phaser.Scene {
       g.add(txt(this, W / 2, H / 2 - 80, voto, 11, '#f4d03f'));
       const gl = this.add.graphics(); this.drawGlass(gl, W / 2, H / 2 - 14, 22, 34, lvl, 0); g.add(gl);
       g.add(txt(this, W / 2, H / 2 + 2, '+' + P.reward.points + ' PUNTI', 9, '#ffffff'));
-      g.add(txt(this, W / 2, H / 2 + 40, 'DA ORA IN POI\nGLI SPRITZ SONO\nCAMPARINI. PER SEMPRE.', 7, '#bfe3f0'));
+      g.add(txt(this, W / 2, H / 2 + 40, 'DA ORA IN POI\nGLI SPRITZ SONO\nCAMPARINI. PER TUTTA\nLA PARTITA.', 7, '#bfe3f0'));
     } else {
       g.add(txt(this, W / 2, H / 2 - 76, this.loseReason || 'SGRADEVOLE', 11, '#ff6b5b'));
       if (this.loseReason === 'CAMPARINO FINITO') { const gl = this.add.graphics(); this.drawGlass(gl, W / 2, H / 2 - 14, 22, 34, 0, 0); g.add(gl); }

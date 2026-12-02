@@ -351,8 +351,9 @@ export class MiniSaggio extends Phaser.Scene {
       g.add(txt(this, 68, y - 7, m.replace('\n', ' '), 8, LANE_CSS[i], 0).setStroke('#1a1423', 2).setOrigin(0, 0.5));
       g.add(txt(this, 68, y + 9, how[i], 7, i === 0 || i === 3 ? '#f4d03f' : '#ffffff', 0).setStroke('#1a1423', 2).setOrigin(0, 0.5));
     });
-    g.add(txt(this, W / 2, 340, 'NOTE LUNGHE: TIENI FINO\nALLA FINE DELLA SCIA', 7, '#f4d03f').setStroke('#1a1423', 2));
-    const go = txt(this, W / 2, 380, 'TOCCA PER PARTIRE', 7, '#f08a24'); g.add(go);
+    g.add(txt(this, W / 2, 334, 'NOTE LUNGHE: TIENI FINO\nALLA FINE DELLA SCIA', 7, '#f4d03f').setStroke('#1a1423', 2));
+    g.add(txt(this, W / 2, 358, 'SERVE ALMENO IL ' + Math.round(C.winAt * 100) + '% DI APPLAUSI', 7, '#ff9ecb').setStroke('#1a1423', 2));
+    const go = txt(this, W / 2, 384, 'TOCCA PER PARTIRE', 7, '#f08a24'); g.add(go);
     this.tweens.add({ targets: go, alpha: 0.2, duration: 450, yoyo: true, repeat: -1 });
     this.introBox = g;
     this.time.delayedCall(600, () => { this.canGo = true; });

@@ -76,6 +76,11 @@ export class MiniMontagna extends Phaser.Scene {
       return;
     }
     if (this.phase === 'pista') { this.targetX = p.x; return; }
+    if (this.phase === 'cadutaIntro') {
+      if (!this.canStart) return;
+      sfx.pick(); this.fallBox.destroy(); this.fallBox = null; this.targetX = null; this.phase = 'caduta';
+      return;
+    }
     if (this.phase === 'caduta') { this.targetX = p.x; return; }
     if (this.phase === 'result' && this.canLeave) this.leave();
   }
@@ -102,19 +107,16 @@ export class MiniMontagna extends Phaser.Scene {
     for (const it of [...this.items.getChildren()]) {
       it.y += scroll * (it.kind === 'sciatore' ? it.fast : 1);
       if (it.kind === 'sciatore' && !it.hitDone) {
-        // Gli sciatori possono passare in mezzo alle porte, ma stanno attaccati a un palo
-        // e lasciano sempre libero un varco largo abbastanza per Aurelio (M.freeGap).
-        // In ogni porta può passare un solo sciatore alla volta.
+        // Gli sciatori NON passano mai in mezzo alle porte (dal 02/12): vicino a una porta
+        // vengono spinti fuori dal palo più vicino, così la porta resta tutta per Aurelio.
         let x = it.baseX + Math.sin((this.elapsed + it.seed) / 330) * it.amp;
         for (const g of this.allGates) {
           const [a, b] = g.poles;
-          if (Math.abs(it.y - a.y) > 50) { if (g.skier === it) g.skier = null; continue; }
-          const lo = a.x - 18, hi = b.x + 18;
+          if (!a.active || !b.active || it.y < a.y - 130 || it.y > a.y + 40) continue;   // si scansa già prima di arrivare alla porta
+          const lo = a.x - 22, hi = b.x + 22;
           if (x <= lo || x >= hi) continue;
-          if (g.skier && g.skier !== it && g.skier.active) { x = (x - lo < hi - x) ? lo : hi; continue; }
-          g.skier = it;
-          const left = x < (a.x + b.x) / 2;
-          x = left ? Phaser.Math.Clamp(x, a.x + 12, b.x - M.freeGap - 10) : Phaser.Math.Clamp(x, a.x + M.freeGap + 10, b.x - 12);
+          const toLeft = x - lo < hi - x;
+          x = (toLeft && lo > 16) || hi > W - 16 ? lo : hi;
         }
         it.x += (x - it.x) * Math.min(1, dt / 60);
       }
@@ -276,7 +278,7 @@ export class MiniMontagna extends Phaser.Scene {
     it.kind = 'sciatore'; it.seed = Math.random() * 3000;
     it.amp = Math.min(35, (r - l) / 2 - 16);
     it.baseX = Phaser.Math.Between(Math.ceil(l + 16 + it.amp), Math.floor(Math.max(l + 16 + it.amp, r - 16 - it.amp)));
-    it.fast = Phaser.Math.FloatBetween(1.6, 1.95);
+    it.fast = Phaser.Math.FloatBetween(M.skierFast[0], M.skierFast[1]);
     it.x = it.baseX; it.body.setSize(8, 10).setOffset(3, 4);
   }
 
@@ -404,9 +406,15 @@ export class MiniMontagna extends Phaser.Scene {
     // altimetro
     this.altBar = this.add.rectangle(W - 10, 60, 6, H - 200, 0xffffff).setOrigin(0.5, 0).setStrokeStyle(2, 0x1a1423).setDepth(21);
     this.altMark = this.add.rectangle(W - 10, 60, 12, 6, 0xf4d03f).setStrokeStyle(2, 0x1a1423).setDepth(22);
-    const hint = txt(this, W / 2, H / 2 + 30, 'RESTA SOPRA IL GUANTO,\nPRENDI I BOMBARDINI,\nEVITA CARLOS!', 8, '#ffffff').setDepth(25);
-    this.tweens.add({ targets: hint, alpha: 0, delay: 1800, duration: 400, onComplete: () => hint.destroy() });
-    this.phase = 'caduta';
+    // istruzioni della caduta: il gioco aspetta un tocco
+    const box = this.add.container(0, 0).setDepth(40);
+    box.add(this.add.rectangle(W / 2, H / 2 + 30, W - 30, 120, 0x1a1423, 0.95).setStrokeStyle(3, 0xf4d03f));
+    box.add(txt(this, W / 2, H / 2 + 14, 'RESTA SOPRA IL GUANTO,\nPRENDI I BOMBARDINI,\nEVITA CARLOS!', 8, '#ffffff'));
+    const go = txt(this, W / 2, H / 2 + 66, 'TOCCA PER PARTIRE', 7, '#f08a24');
+    box.add(go); this.tweens.add({ targets: go, alpha: 0.2, duration: 450, yoyo: true, repeat: -1 });
+    this.fallBox = box; this.canStart = false;
+    this.time.delayedCall(500, () => { this.canStart = true; });
+    this.phase = 'cadutaIntro';
   }
 
   updateFall(dt) {
