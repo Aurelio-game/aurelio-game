@@ -56,6 +56,8 @@ export class Menu extends Phaser.Scene {
     if (mini === 'burraco') { this.scene.start('MiniBurraco', { standalone: true }); return; }
     if (mini === 'cheers') { this.scene.start('MiniCheers', { standalone: true }); return; }
     if (mini === 'saggio') { this.scene.start('MiniSaggio', { standalone: true }); return; }
+    if (mini === 'hashimuri') { this.scene.start('MiniHashimuri', { standalone: true }); return; }
+    if (mini === 'epilogo') { this.scene.start('MiniHashimuri', { standalone: true, epilogo: true }); return; }
     if (mini === 'solodieci' || mini === 'sergio') { this.scene.start('MiniSoloDieci', { standalone: true }); return; }
     this.scene.start('Level');
   }

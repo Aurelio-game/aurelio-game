@@ -393,3 +393,37 @@ export const BURRACO = {
   },
   maxBirre: 8                             // free drink salvati -> birre in arrivo nel livello (massimo)
 };
+
+// L'assedio dell'Hashimuri (Carlos): il pentolone compare nel livello dopo il 4° amico battuto.
+// Se non lo prendi o perdi il mini-gioco, torna come EPILOGO prima del Finale (lì non si perde mai).
+export const HASHIMURI = {
+  pourMs: 3300,          // tenendo premuto, quanto ci vuole per versare un litro
+  sugarTaps: 22,         // tocchi sul sacchetto per una quantità "spropositata" di zucchero
+  mintSugar: 6,          // tocchi di zucchero in più dopo la vodka alla menta ("MÁS AZÚCAR!")
+  sipLoss: 0.45,         // un sorso di un Barbaro toglie il 45% dell'ultimo litro versato
+  maxErrori: 3,          // al terzo errore si perde (solo nel livello)
+  // eventi a copione, sempre uno alla volta: B = Barbaro, S = Sergio
+  events: ['francesco', 'antonio', 'sergio', 'francesco', 'sergio', 'antonio', 'sergio'],
+  firstAt: 5000,         // primo evento (ms dopo la partenza)
+  gapMs: 4200,           // pausa tra un evento e il successivo (per versare)
+  rushGapMs: 900,        // a ingredienti finiti gli eventi rimasti arrivano di fila ("ULTIMO ASSALTO!")
+  windupMs: 1500,        // Barbaro: carica comica (gambe a ruota sul posto) prima di partire
+  approachMs: 2600,      // Barbaro: corsa verso il pentolone (si può respingere fino all'ultimo)
+  sneakMs: 3200,         // Sergio: camminata in punta di piedi fino al pentolone
+  revealMs: 1100,        // Sergio: mostra la bottiglia prima di versare
+  points: 300,           // vinto nel livello
+  malusMs: 8000,         // perso: Carlos ruba i drink nel livello per 8 s
+  carlosSpeed: 260,      // velocità di Carlos ladro nel livello (px/s)
+  fall: 0.55,            // il pentolone nel livello cade più lento degli oggetti normali
+  appearAfterMs: 4000,   // dopo il ritorno dal 4° amico
+  lines: {
+    carlos: 'PIÙ TARDI\nFACCIAMO UN DRINK',
+    francesco: ['FAMMI SENTIRE SOLO\nSE È BUONO'],
+    antonio: ['HYYY HA!', 'STO DA DIO!'],
+    sergioReveal: ['SECONDO ME MANCA\nUN PO\' DI MENTA'],
+    sergioCaught: 'MA È SEMPRE VODKA!',
+    respinto: ['¡FUERA!', '¡QUE NO!'],
+    sergioStop: '¡SERGIO,\nLA MENTA NO!',
+    azucar: '¡MÁS AZÚCAR!'
+  }
+};

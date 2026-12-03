@@ -36,7 +36,8 @@ async function startLevel() {
   await sleep(400);
 }
 async function launchMini(key, scene) {
-  await ev(k => window.game.scene.getScene('Level').startMini(k), key);
+  if (key === 'carlos') await ev(() => window.game.scene.getScene('Level').startHashi(false));
+  else await ev(k => window.game.scene.getScene('Level').startMini(k), key);
   await page.waitForFunction(s => window.game.scene.isActive(s), scene, { timeout: 5000 });
   await sleep(700); await tap(); // supera l'intro
 }
@@ -142,6 +143,20 @@ const CASES = {
     if (!(doms > 0)) return 'effetto DOMS non applicato nel livello';
     return null;
   } },
+  carlos: { scene: 'MiniHashimuri', play: ['play'], field: 'playT', ends: {
+    'perso (i Barbari lo bevono)': async () => { await waitPhase('MiniHashimuri', ['play']); await sleep(800); await ev(() => { const s = window.game.scene.getScene('MiniHashimuri'); s.errori = 2; s.errore('antonio'); }); },
+    'perso (vodka alla menta)': async () => { await waitPhase('MiniHashimuri', ['play']); await sleep(800); await ev(() => { const s = window.game.scene.getScene('MiniHashimuri'); s.errori = 2; s.errore('sergio'); }); },
+    'vinto (Carlos lo porta a Vittoria)': async () => { await waitPhase('MiniHashimuri', ['play']); await sleep(800); await ev(() => { const s = window.game.scene.getScene('MiniHashimuri'); s.fill = [1, 1, 1, 1, 1]; s.sugarTaps = 22; s.evIdx = 99; s.ev = null; }); },
+  }, leave: async () => {
+    await waitPhase('MiniHashimuri', ['result'], 20000);
+    const win = await ev(() => window.game.scene.getScene('MiniHashimuri').win_);
+    const r = await leaveResult('MiniHashimuri'); if (r) return r;
+    const L = await ev(() => { const l = window.game.scene.getScene('Level'); return { hashi: l.hashi, carlos: l.effects.carlos || 0, beaten: l.beaten.length }; });
+    if (win && L.hashi !== 'done') return 'vinto ma hashi = ' + L.hashi;
+    if (!win && (L.hashi !== 'missed' || !(L.carlos > 0))) return 'perso ma niente Carlos ladro (' + JSON.stringify(L) + ')';
+    if (L.beaten) return 'Carlos non deve contare come amico battuto';
+    return null;
+  } },
 };
 
 const only = process.argv[3];
@@ -169,6 +184,7 @@ for (const [key, c] of Object.entries(CASES)) {
         if (s === 'MiniPortafoglio' && (m.rig || m.gag || m.glassAt || m.camparino < 100)) out.push('stato della barca rimasto dal giro prima');
         if (s === 'MiniCheers' && window.game.scene.isActive('MiniBurraco')) out.push('burraco rimasto attivo');
         if (s === 'MiniSoloDieci' && window.game.scene.isActive('MiniSaggio')) out.push('saggio rimasto attivo');
+        if (s === 'MiniHashimuri' && (m.errori || m.fill.some(f => f > 0.5) || m.potGone || m.finSergio || m.drainK !== undefined || m.mint > 0.5)) out.push("stato dell'Hashimuri rimasto dal giro prima");
         if (s === 'MiniSoloDieci' && (m.sCount > 6 || m.beccato > 1 || m.real > 3 || m.flatK || m.catanOn || m.lState === 'final')) out.push('stato di SOLO DIECI rimasto dal giro prima');
         return out;
       }, c.scene);

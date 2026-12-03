@@ -1,6 +1,7 @@
 import { W, H, txt, PLAYER_Y, FOG_R, save } from '../util.js';
 import { sfx } from '../sfx.js';
-import { FRIENDS, BOOSTERS, OBSTACLES, CRUTCHES, DONKEY, LEVEL, SPAWN_WEIGHTS, BOSS, MONTAGNA, NEBBIA, PORTAFOGLIO, KARAOKE, CHEERS, SOLODIECI, BURRACO, PALOMA } from '../data/characters.js';
+import { FRIENDS, BOOSTERS, OBSTACLES, CRUTCHES, DONKEY, LEVEL, SPAWN_WEIGHTS, BOSS, MONTAGNA, NEBBIA, PORTAFOGLIO, KARAOKE, CHEERS, SOLODIECI, BURRACO, PALOMA, HASHIMURI } from '../data/characters.js';
+import { makeHashimuriTex } from './MiniHashimuri.js';
 
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
@@ -14,6 +15,9 @@ export class Level extends Phaser.Scene {
     this.boss = null; this.nextBossAt = BOSS.firstAt; this.bossLine = null; this.ticketPunch = false;
     this.frozen = false; this.ended = false;
     this.camparino = false; // diventa true solo dopo aver battuto Antonio in QUESTA partita: spritz -> camparini
+    // Hashimuri (Carlos): none -> waiting (dopo il 4° amico) -> falling -> playing -> done | missed (= torna come epilogo)
+    this.hashi = 'none'; this.hashiAt = 0; this.thief = null;
+    makeHashimuriTex(this);
 
     this.bg = this.add.tileSprite(W / 2, H / 2, W, H, 'road');
     this.items = this.physics.add.group();
@@ -177,11 +181,14 @@ export class Level extends Phaser.Scene {
       else { this.spawnRandom(fall); this.spawnMs = Math.max(450, 950 - this.elapsed / 1000 * 9); }
     }
     // mentre c'è la Maggipinto non arrivano amici
-    if (!this.boss && this.elapsed >= this.nextFriendAt && !this.items.getChildren().some(i => i.kind === 'friend')) {
+    if (!this.boss && this.hashi !== 'falling' && this.elapsed >= this.nextFriendAt && !this.items.getChildren().some(i => i.kind === 'friend')) {
       this.spawnFriend(fall);
       this.nextFriendAt = this.elapsed + 14000;
     }
-    if (!this.boss && this.elapsed >= this.nextBossAt) this.startBoss();
+    if (!this.boss && this.hashi !== 'falling' && this.elapsed >= this.nextBossAt) this.startBoss();
+    // il pentolone dell'Hashimuri (dopo il 4° amico battuto, mai mentre c'è la Maggipinto)
+    if (this.hashi === 'waiting' && !this.boss && this.elapsed >= this.hashiAt && !this.items.getChildren().some(i => i.kind === 'friend')) this.spawnHashi(fall);
+    this.updateThief(dt);
     if (this.boss) this.updateBoss(t, dt, fall);
     this.updateDim(dt);
 
@@ -264,7 +271,7 @@ export class Level extends Phaser.Scene {
   }
 
   tickEffects(dt) {
-    const labels = { riding: 'ASINO', wide: 'GAMBE LARGHE', speed: 'TURBO', double: 'x2', invincible: 'INVINCIBILE', padel: 'PADEL', karaoke: 'KARAOKE', stuck: 'SUL DIVANO', sbronza: 'SBRONZA', crutches: 'STAMPELLE', ski: 'SCI-BLASTER', fan: 'VENTILATORE', fog: 'NEBBIA', doms: 'DOMS' };
+    const labels = { riding: 'ASINO', wide: 'GAMBE LARGHE', speed: 'TURBO', double: 'x2', invincible: 'INVINCIBILE', padel: 'PADEL', karaoke: 'KARAOKE', stuck: 'SUL DIVANO', sbronza: 'SBRONZA', crutches: 'STAMPELLE', ski: 'SCI-BLASTER', fan: 'VENTILATORE', fog: 'NEBBIA', doms: 'DOMS', carlos: 'CARLOS LADRO' };
     const active = [];
     for (const k of Object.keys(this.effects)) {
       this.effects[k] -= dt;
@@ -310,10 +317,11 @@ export class Level extends Phaser.Scene {
   updateAuras() {
     for (const it of this.items.getChildren()) {
       if (!it.vis) continue;
-      const c = Math.cos(this.elapsed / 220 + it.seed);
-      it.vis.setPosition(it.x, it.y).setScale(2 * Math.max(0.12, Math.abs(c)), 2).setFlipX(c < 0);
+      const c = Math.cos(this.elapsed / (it.spinMs || 220) + it.seed), vs = it.visScale || 2;
+      it.vis.setPosition(it.x, it.y).setScale(vs * Math.max(0.12, Math.abs(c)), vs).setFlipX(c < 0);
       const pulse = Math.sin(this.elapsed / 180 + it.seed);
-      it.auraImg.setPosition(it.x, it.y).setScale(1.7 + pulse * 0.15).setAlpha(0.65 + pulse * 0.15);
+      it.auraImg.setPosition(it.x, it.y).setScale((it.auraScale || 1.7) + pulse * 0.15 * (it.auraScale || 1.7) / 1.7).setAlpha(0.65 + pulse * 0.15);
+      if (it.label) it.label.setPosition(it.x, it.y - it.displayHeight / 2 - 12).setAlpha(Math.floor(this.elapsed / 300) % 2 ? 1 : 0.6);
     }
   }
 
@@ -415,6 +423,12 @@ export class Level extends Phaser.Scene {
       return;
     }
 
+    if (k === 'hashimuri') {   // il pentolone di Carlos: parte il suo mini-gioco
+      it.taken = true; it.destroy(); this.hashi = 'playing';
+      sfx.friend(); this.startHashi(false);
+      return;
+    }
+
     if (k === 'friend') {
       const f = it.friend; it.destroy(); this.lastFriend = f;
       if (!this.friendsFound.includes(f)) this.friendsFound.push(f);
@@ -506,12 +520,25 @@ export class Level extends Phaser.Scene {
 
   onMiniDone(res) {
     this.targetX = null;
+    // epilogo dell'Hashimuri finito: si va al Finale
+    if (res?.mini === 'hashimuri' && res.epilogo) { this.scene.start('Finale', { score: this.score() }); return; }
     // pulisce gli ostacoli vicini ad Aurelio per non farlo colpire appena torna
-    for (const it of [...this.items.getChildren()]) if (it.y > H / 2 && it.kind !== 'friend') it.destroy();
+    for (const it of [...this.items.getChildren()]) if (it.y > H / 2 && it.kind !== 'friend' && it.kind !== 'hashimuri') it.destroy();
     this.hurtMs = 1200;
     this.physics.resume(); this.frozen = false;
     if (!res) return;
     const p = this.player;
+    if (res.mini === 'hashimuri') {   // Carlos non è nella leggenda: niente vita in più né faccia colorata
+      if (res.win) {
+        this.hashi = 'done'; this.addBonus(HASHIMURI.points); sfx.boost();
+        this.floatText(p.x, p.y - 50, 'HASHIMURI! +' + HASHIMURI.points, '#f4d03f');
+      } else {
+        this.hashi = 'missed';   // tornerà come epilogo prima del Finale
+        this.effects.carlos = HASHIMURI.malusMs;
+        this.floatText(p.x, p.y - 50, 'CARLOS È FURIOSO!', '#ff6b5b');
+      }
+      return;
+    }
     if (res.mini === 'javier') {
       if (res.win) {
         const R = MONTAGNA.reward;
@@ -603,13 +630,80 @@ export class Level extends Phaser.Scene {
     img.clearTint().setAlpha(1);
     this.tweens.add({ targets: img, scale: 2, duration: 200, yoyo: true });
     this.items.getChildren().filter(i => i.friend === key).forEach(i => i.destroy());
+    if (this.beaten.length === 4 && this.hashi === 'none') { this.hashi = 'waiting'; this.hashiAt = this.elapsed + HASHIMURI.appearAfterMs; }
     if (this.beaten.length === Object.keys(FRIENDS).length) this.victory();
   }
 
   victory() {
     this.ended = true; this.physics.pause(); sfx.win();
     this.floatText(W / 2, H / 2, 'TUTTI BATTUTI!', '#f4d03f');
+    // Hashimuri non consegnato (mai preso o perso): prima del Finale c'è l'epilogo con Carlos
+    if (this.hashi !== 'done') { this.time.delayedCall(1500, () => this.startHashi(true)); return; }
     this.time.delayedCall(1500, () => this.scene.start('Finale', { score: this.score() }));
+  }
+
+  // ---------- Hashimuri (Carlos) ----------
+  // Pentolone enorme (circa metà strada) con l'alone delle cose buone che gira: si vede che va preso
+  spawnHashi(fall) {
+    this.hashi = 'falling';
+    const it = this.items.create(W / 2 + Phaser.Math.Between(-40, 40), -50, 'hb_pot').setScale(3.6).setDepth(3);
+    it.kind = 'hashimuri'; it.seed = 0; it.visScale = 3.6; it.auraScale = 5.2; it.spinMs = 320;
+    it.body.setSize(24, 20).setOffset(3, 4);
+    it.setVelocityY(fall * HASHIMURI.fall);
+    this.addAura(it, 'hb_pot', 0xf4d03f);
+    it.vis.setScale(3.6);
+    it.label = txt(this, it.x, it.y - 60, 'HASHIMURI!', 9, '#f4d03f').setDepth(4);
+    it.once('destroy', () => { it.label.destroy(); if (!it.taken && this.hashi === 'falling') this.hashi = 'missed'; });
+    sfx.friend();
+  }
+
+  startHashi(epilogo) {
+    this.frozen = true; this.targetX = null; this.physics.pause();
+    this.time.delayedCall(250, () => {
+      this.scene.launch('MiniHashimuri', { epilogo });
+      this.scene.pause();
+    });
+  }
+
+  // Malus dell'Hashimuri: Carlos entra nel livello e ruba tutti i drink che trova
+  updateThief(dt) {
+    const DRINKS = ['spritz', 'birra', 'paloma'];
+    if (this.effects.carlos && !this.thief) {
+      this.thief = this.add.image(W + 40, 70, 'carlos_lupo').setScale(2).setDepth(9);
+      this.thief.flapT = 0; this.thief.up = true; this.thief.stolen = 0;
+      this.floatText(W / 2, 120, 'PIÙ TARDI\nFACCIAMO UN DRINK', '#bfe3f0');
+      sfx.tone([1400, 1100, 1600, 1200], 0.05, 'sawtooth', 0.04);
+    }
+    const c = this.thief;
+    if (!c || c.leaving) return;
+    c.flapT += dt;
+    if (c.flapT > 110) { c.flapT = 0; c.up = !c.up; c.setTexture(c.up ? 'carlos_lupo' : 'carlos_lupo_giu'); }
+    if (!this.effects.carlos) {   // tempo finito: vola via con il bottino
+      c.leaving = true;
+      this.tweens.add({ targets: c, x: W + 60, y: -60, duration: 900, ease: 'Quad.in', onComplete: () => { c.destroy(); if (this.thief === c) this.thief = null; } });
+      return;
+    }
+    let target = null, best = 1e9;
+    for (const it of this.items.getChildren()) {
+      if (!it.active || it.bounced || !DRINKS.includes(it.kind) || it.y < 0 || it.y > PLAYER_Y - 24) continue;
+      const d = Phaser.Math.Distance.Between(c.x, c.y, it.x, it.y);
+      if (d < best) { best = d; target = it; }
+    }
+    const s = HASHIMURI.carlosSpeed * dt / 1000;
+    let tx, ty;
+    if (target) { tx = target.x; ty = target.y; }
+    else { tx = W / 2 + Math.cos(this.elapsed / 600) * 80; ty = 110 + Math.sin(this.elapsed / 300) * 20; }
+    const dx = tx - c.x, dy = ty - c.y, dist = Math.hypot(dx, dy);
+    if (dist > 0.1) { c.x += dx / dist * Math.min(dist, s * (target ? 1.4 : 1)); c.y += dy / dist * Math.min(dist, s * (target ? 1.4 : 1)); }
+    c.setFlipX(dx < 0).setAngle(target ? Phaser.Math.Clamp(dx / 6, -20, 20) : Math.sin(this.elapsed / 150) * 6);
+    if (target && Phaser.Math.Distance.Between(c.x, c.y, target.x, target.y) < 18) {   // rubato!
+      const tex = target.vis ? target.vis.texture.key : target.texture.key;
+      target.destroy(); c.stolen++;
+      this.floatText(c.x, c.y - 20, 'HA! HA!', '#bfe3f0');
+      sfx.tone([1400, 1100, 1600, 1200], 0.05, 'sawtooth', 0.04);
+      const loot = this.add.image(c.x, c.y + 22, tex).setScale(1.6).setDepth(8.9);
+      this.tweens.add({ targets: loot, alpha: 0, duration: 700, onUpdate: () => loot.setPosition(c.x, c.y + 22), onComplete: () => loot.destroy() });
+    }
   }
 
   updateShots(dt) {
