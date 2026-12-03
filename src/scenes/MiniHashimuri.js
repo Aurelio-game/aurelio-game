@@ -67,6 +67,12 @@ export function makeHashimuriTex(scene) {
     r(1, 2, 12, 16, O); r(2, 3, 10, 14, '#f4f1ea'); r(2, 3, 2, 14, '#dcdce6');
     r(4, 7, 6, 5, '#2f8ac0'); r(5, 8, 4, 3, '#ffffff');
   });
+  // mano che indica (suggerimento "tocca")
+  mk('hb_mano', 11, 14, r => {
+    r(3, 0, 4, 9, O); r(4, 1, 2, 8, '#eab38b');                       // indice
+    r(0, 6, 11, 8, O); r(1, 7, 9, 6, '#eab38b'); r(1, 12, 9, 1, '#c98c66');
+    r(6, 7, 1, 3, O); r(8, 7, 1, 3, O);
+  });
   // pentolone (icona per il livello e per la spiegazione): vetro con l'Hashimuri dentro
   mk('hb_pot', 30, 26, r => {
     r(2, 3, 26, 23, O); r(0, 8, 3, 5, O); r(27, 8, 3, 5, O); r(1, 9, 1, 3, '#dff4ff'); r(28, 9, 1, 3, '#dff4ff');
@@ -97,10 +103,11 @@ export class MiniHashimuri extends Phaser.Scene {
     this.errori = 0; this.lastErr = null; this.caught = 0; this.respinti = 0;
     this.evIdx = 0; this.ev = null; this.nextEvAt = C.firstAt; this.rush = false;
     this.lineIdx = { francesco: 0, antonio: 0, sergio: 0, respinto: 0 };
+    this.hinted = { barbari: false, sergio: false }; this.hint = null; this.assaggi = 0;
     this.drops = []; this.bubblesFx = []; this.sugarFx = [];
     this.bubbles = {};
     this.desire = 0.15;
-    this.carlos = { a: -Math.PI / 2, x: W / 2, y: 110, flapT: 0, up: true, dive: null, nextDive: 5000, override: null, carry: false };
+    this.carlos = { a: -Math.PI / 2, x: W / 2, y: 110, flapT: 0, up: true, dive: null, nextDive: C.carlosEvery, override: null, carry: false };
     this.barb = {};
     for (const k of Object.keys(BARB)) this.barb[k] = { x: BARB[k].home, neck: 0, rim: 0, spin: 0, ang: 0, state: 'idle', spurtT: 0, nextSpurt: 2500 + Math.random() * 2000, sad: false, offY: 0 };
     this.serg = { x: W + 30, state: 'off', t: 0, bottle: 0, look: 1 };
@@ -356,7 +363,7 @@ export class MiniHashimuri extends Phaser.Scene {
     if (this.ev) {
       this.ev.t += dt;
       if (this.ev.who === 'sergio') this.updateSergio(dt); else this.updateBarbaro(dt);
-      if (this.ev?.done) { this.ev = null; this.nextEvAt = this.t + (this.rush ? C.rushGapMs : C.gapMs); }
+      if (this.ev?.done) { this.ev = null; this.nextEvAt = this.t + (this.rush ? C.rushGapMs : lerp(C.gapMs, C.gapMinMs, this.evIdx / C.events.length)); }
     }
     // pronto: tutti gli ingredienti e nessun attacco in corso o in arrivo
     if (allDone && !this.ev && this.evIdx >= C.events.length && this.phase === 'play') this.winSequence();
@@ -364,7 +371,12 @@ export class MiniHashimuri extends Phaser.Scene {
 
   startEvent(who) {
     this.holding = false;
-    this.ev = { who, st: who === 'sergio' ? 'sneak' : 'windup', t: 0, done: false };
+    const kind = who === 'sergio' ? 'sergio' : 'barbari';
+    let spd = 1 + C.ramp * (this.evIdx - 1);
+    const first = !this.hinted[kind];
+    if (first) { this.hinted[kind] = true; spd = C.firstSlow; }
+    this.ev = { who, st: who === 'sergio' ? 'sneak' : 'windup', t: 0, done: false, spd };
+    if (first) this.showHint(who);
     if (who === 'sergio') {
       Object.assign(this.serg, { x: DOOR_X + 4, state: 'sneak', bottle: 0 });
       sfx.tone([330, 0, 294, 0, 330], 0.07, 'triangle', 0.03);   // musichetta furtiva
@@ -382,9 +394,9 @@ export class MiniHashimuri extends Phaser.Scene {
     b.spin += dt * 0.05;
     if (e.st === 'windup') {
       b.x = B.home + Math.sin(e.t / 30) * 2;          // gambe a ruota sul posto, tremolio
-      if (e.t >= C.windupMs) this.setEv('approach');
+      if (e.t >= C.windupMs / e.spd) this.setEv('approach');
     } else if (e.st === 'approach') {
-      const k = Math.min(1, e.t / C.approachMs);
+      const k = Math.min(1, e.t / (C.approachMs / e.spd));
       b.x = lerp(B.home, B.near, k * k);
       if (Math.random() < dt / 70) this.dust(b.x - B.dir * 10, FLOOR_FEET - 2);
       if (k >= 1) this.setEv('stretch');
@@ -416,11 +428,12 @@ export class MiniHashimuri extends Phaser.Scene {
   updateSergio(dt) {
     const e = this.ev, s = this.serg;
     if (e.st === 'sneak') {
-      const k = Math.min(1, e.t / C.sneakMs);
+      const sneak = C.sneakMs / e.spd;
+      const k = Math.min(1, e.t / sneak);
       // a scatti: passettino, pausa, sguardo a destra e sinistra
       const step = Math.floor(e.t / 400);
       const inStep = (e.t % 400) / 400;
-      s.x = lerp(DOOR_X + 4, SERGIO_STOP, Math.min(1, (step + ease(Math.min(1, inStep * 1.6))) / (C.sneakMs / 400)));
+      s.x = lerp(DOOR_X + 4, SERGIO_STOP, Math.min(1, (step + ease(Math.min(1, inStep * 1.6))) / (sneak / 400)));
       s.look = Math.floor(e.t / 700) % 2 ? 1 : -1;
       if (k >= 1) {
         this.setEv('reveal'); s.bottle = 1;
@@ -428,7 +441,7 @@ export class MiniHashimuri extends Phaser.Scene {
       }
     } else if (e.st === 'reveal') {
       s.look = -1;
-      if (e.t >= C.revealMs) { this.setEv('pour'); this.mintIn(); }
+      if (e.t >= C.revealMs / e.spd) { this.setEv('pour'); this.mintIn(); }
     } else if (e.st === 'pour') {
       s.bottle = 2;
       if (e.t >= 900) { this.setEv('leave'); s.bottle = 0; }
@@ -439,6 +452,30 @@ export class MiniHashimuri extends Phaser.Scene {
       s.x = lerp(e.fromX ?? s.x, W + 30, Math.min(1, e.t / dur));
       if (e.t >= dur) { s.state = 'off'; e.done = true; }
     }
+  }
+
+  // Suggerimento al primo attacco dei Barbari e al primo di Sergio: mano che indica + scritta
+  showHint(who) {
+    this.hint?.destroy();
+    const g = this.add.container(0, 0).setDepth(28);
+    const hand = this.add.image(0, 0, 'hb_mano').setScale(2.4);
+    const lbl = txt(this, 0, 0, who === 'sergio' ? 'TOCCALO PER\nFERMARLO!' : 'TOCCALO PER\nCACCIARLO!', 8, '#f4d03f');
+    g.add([hand, lbl]); g.who = who; g.hand = hand;
+    this.hint = g;
+  }
+
+  updateHint() {
+    const h = this.hint;
+    if (!h) return;
+    const e = this.ev;
+    if (!e || e.who !== h.who || !['windup', 'approach', 'stretch', 'sneak', 'reveal'].includes(e.st) || this.phase !== 'play') { h.destroy(); this.hint = null; return; }
+    // scritta sopra il fumetto della battuta, mano che punta sul personaggio
+    let x, y, hy;
+    if (h.who === 'sergio') { x = this.serg.x; y = SERGIO_FEET - 132; hy = SERGIO_FEET - 92; }
+    else { x = this.heads[h.who].x; y = this.heads[h.who].y - 96; hy = this.heads[h.who].y + 4; }
+    const cx = Phaser.Math.Clamp(x, 56, W - 56);
+    h.setPosition(cx, Math.max(60, y));
+    h.hand.setPosition(x - cx, hy - h.y + Math.abs(Math.sin(this.t / 140)) * 8);
   }
 
   // tocco su chi attacca
@@ -527,6 +564,7 @@ export class MiniHashimuri extends Phaser.Scene {
     this.drawCarlosFx(k);
     this.updateDrops(dt);
     this.drawBar();
+    this.updateHint();
     for (const [who, b] of Object.entries(this.bubbles)) this.placeBubble(who, b);
   }
 
@@ -686,25 +724,42 @@ export class MiniHashimuri extends Phaser.Scene {
   }
 
   // occhi che escono dalle orbite, lingua fuori, bava (stile cartoni animati)
-  drawFace(img, eyes, mouth, k, dir, lupo, dizzy) {
+  // opt.eyeS / opt.popS: occhi più piccoli e meno sporgenti per le teste piccole (Carlos)
+  drawFace(img, eyes, mouth, k, dir, lupo, dizzy, opt = {}) {
     const g = this.fxG, sc = img.scaleX;
     const tw = img.width, th = img.height;
     const ang = Phaser.Math.DegToRad(img.angle || 0);
     const P = (px, py) => {
-      const lx = (px - tw / 2) * sc, ly = (py - th) * sc;
+      const lx = (px - tw * img.originX) * sc * (img.flipX ? -1 : 1), ly = (py - th * img.originY) * sc;   // rispetta l'origine dello sprite
       return { x: img.x + lx * Math.cos(ang) - ly * Math.sin(ang), y: img.y + lx * Math.sin(ang) + ly * Math.cos(ang) };
     };
     const boing = k > 0.55 ? Math.max(0, Math.sin(this.t / 160)) * (k - 0.55) * 2 : 0;
-    const r = sc * (0.9 + k * 1.6 + boing);
-    for (const [ex, ey] of eyes) {
-      const p = P(ex + 0.5, ey + 0.5);
-      const pop = (k * 3 + boing * 4) * sc / 3;
-      g.fillStyle(0x1a1423).fillCircle(p.x, p.y - pop, r + 1.5);
-      g.fillStyle(0xffffff).fillCircle(p.x, p.y - pop, r);
-      if (k > 0.5) g.lineStyle(1, 0xd03050, 0.6).lineBetween(p.x - r * 0.6, p.y - pop + r * 0.2, p.x - r * 0.2, p.y - pop);
+    const eyeS = opt.eyeS || 1, popS = opt.popS || 1;
+    const r = sc * (0.9 + k * 1.3 + boing * 0.8) * eyeS;
+    // Occhi alla Tex Avery: escono dalle orbite ma restano attaccati alla faccia con un "gambo" bianco
+    const socks = eyes.map(([ex, ey]) => P(ex + 0.5, ey + 0.5));
+    const cx = socks.reduce((a, q) => a + q.x, 0) / socks.length;
+    const dist = sc * (0.3 + k * 2.2 + boing * 2.5) * popS;
+    const balls = socks.map(q => {
+      const side = Math.sign(q.x - cx) * 0.5, n = Math.hypot(side, 1);
+      return { x: q.x + side / n * dist, y: q.y - dist / n };
+    });
+    const sw = Math.max(2, r * 0.9);
+    socks.forEach((q, i) => {   // gambi: contorno scuro, poi bianco
+      g.lineStyle(sw + 3, 0x1a1423).lineBetween(q.x, q.y, balls[i].x, balls[i].y);
+      g.fillStyle(0x1a1423).fillCircle(q.x, q.y, sw / 2 + 1.5);
+    });
+    socks.forEach((q, i) => {
+      g.lineStyle(sw, 0xffffff).lineBetween(q.x, q.y, balls[i].x, balls[i].y);
+      g.fillStyle(0xffffff).fillCircle(q.x, q.y, sw / 2);
+    });
+    balls.forEach(e => { g.fillStyle(0x1a1423).fillCircle(e.x, e.y, r + 1.5); });
+    balls.forEach(e => {
+      g.fillStyle(0xffffff).fillCircle(e.x, e.y, r);
+      if (k > 0.5) g.lineStyle(1, 0xd03050, 0.6).lineBetween(e.x - r * 0.6, e.y + r * 0.2, e.x - r * 0.2, e.y);
       const pa = dizzy ? this.t / 80 : 0;
-      g.fillStyle(0x1a1423).fillCircle(p.x + (dizzy ? Math.cos(pa) * r * 0.4 : dir * r * 0.35), p.y - pop + (dizzy ? Math.sin(pa) * r * 0.4 : r * 0.15), Math.max(1.5, r * 0.45));
-    }
+      g.fillStyle(0x1a1423).fillCircle(e.x + (dizzy ? Math.cos(pa) * r * 0.4 : dir * r * 0.35), e.y + (dizzy ? Math.sin(pa) * r * 0.4 : r * 0.15), Math.max(1.2, r * 0.45));
+    });
     if (!lupo) return;
     // lingua che penzola e scodinzola
     const m = P(mouth[0], mouth[1]);
@@ -788,8 +843,9 @@ export class MiniHashimuri extends Phaser.Scene {
     if (c.override) { c.x = c.override.x; c.y = c.override.y; }
     else if (c.dive) {
       c.dive.t += dt;
-      const q = c.dive.t / 800, d = Math.sin(Math.min(1, q) * Math.PI);
-      c.x = lerp(c.dive.x0, POT.x, d * 0.8); c.y = lerp(c.dive.y0, POT.top - 30, d);
+      const q = c.dive.t / 1100, d = Math.sin(Math.min(1, q) * Math.PI);
+      c.x = lerp(c.dive.x0, POT.x, d * 0.85); c.y = lerp(c.dive.y0, POT.top - 26, d);
+      if (q >= 0.5 && !c.dive.sipped) { c.dive.sipped = true; this.carlosSip(); }
       if (q >= 1) c.dive = null;
     } else {
       c.a += dt * (0.0011 + 0.0028 * k);
@@ -797,9 +853,10 @@ export class MiniHashimuri extends Phaser.Scene {
       c.y = 122 + Math.sin(c.a * 2) * (22 + 12 * k) + Math.sin(this.t / 90) * 2 * k;
       if (this.phase === 'play') {
         c.nextDive -= dt;
-        if (c.nextDive <= 0 && !this.ev) {
-          c.nextDive = 5200 - k * 2400; c.dive = { t: 0, x0: c.x, y0: c.y };
-          this.time.delayedCall(380, () => this.cry());
+        // ogni tanto scende in picchiata col bicchiere ad assaggiare (mai durante un attacco)
+        if (c.nextDive <= 0 && !this.ev && !this.rush && this.t + 1200 < this.nextEvAt) {
+          c.nextDive = C.carlosEvery + Math.random() * 1500; c.dive = { t: 0, x0: c.x, y0: c.y, sipped: false };
+          this.time.delayedCall(300, () => this.cry());
         }
       }
     }
@@ -808,10 +865,29 @@ export class MiniHashimuri extends Phaser.Scene {
       .setFlipX(c.flip || false).setAngle(c.dive ? 0 : Math.sin(this.t / 150) * 6 * k);
   }
 
+  // l'assaggio di Carlos: toglie un po' dell'ultimo litro versato (non è un errore)
+  carlosSip() {
+    let last = -1;
+    for (let i = 3; i >= 0; i--) if (this.fill[i] > 0) { last = i; break; }
+    if (last < 0 || this.phase !== 'play') return;
+    this.fill[last] = Math.max(0, this.fill[last] - C.carlosSip);
+    this.assaggi++;
+    sfx.sip(); this.time.delayedCall(220, () => sfx.sip());
+    this.floatTxt(POT.x, POT.top - 44, 'ASSAGGIO!', '#bfe3f0');
+    if (this.assaggi === 1) this.time.delayedCall(500, () => { if (this.phase === 'play') this.say('aurelio', '¡CARLOS!', 1000); });
+  }
+
   drawCarlosFx(k) {
     const c = this.carlos, img = this.carlosImg;
     if (!img.visible) return;
-    this.drawFace(img, [[11, 4], [15, 4]], [13.5, 8], this.phase === 'end' ? 1 : k, img.x < POT.x ? 1 : -1, k > 0.25 || this.phase === 'end', false);
+    if (c.dive) {   // bicchierino tra gli artigli: vuoto all'andata, pieno dopo l'assaggio (e lo beve risalendo)
+      const g = this.fxG, gx = img.x + 2, gy = img.y + 24;
+      const full = c.dive.sipped ? Math.max(0, 1 - (c.dive.t / 1100 - 0.5) * 2.2) : 0;
+      g.fillStyle(0x1a1423).fillRect(gx - 5, gy - 8, 10, 11);
+      g.fillStyle(0xdff4ff, 0.8).fillRect(gx - 4, gy - 7, 8, 9);
+      if (full > 0) g.fillStyle(0xf2ec8a).fillRect(gx - 4, gy + 2 - 9 * full, 8, 9 * full);
+    }
+    this.drawFace(img, [[11, 4], [15, 4]], [13.5, 8], this.phase === 'end' ? 1 : k, img.x < POT.x ? 1 : -1, k > 0.25 || this.phase === 'end', false, { eyeS: 0.62, popS: 0.75 });
     // zampe da aquila che ruotano a vuoto
     if (k > 0.5 || this.phase === 'end') {
       const g = this.fxG, sp = this.t / 40;

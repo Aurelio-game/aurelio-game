@@ -106,20 +106,9 @@ export class MiniMontagna extends Phaser.Scene {
     for (const d of this.decor.getChildren()) { d.y += scroll; if (d.y > H + 30) d.destroy(); }
     for (const it of [...this.items.getChildren()]) {
       it.y += scroll * (it.kind === 'sciatore' ? it.fast : 1);
-      if (it.kind === 'sciatore' && !it.hitDone) {
-        // Gli sciatori NON passano mai in mezzo alle porte (dal 02/12): vicino a una porta
-        // vengono spinti fuori dal palo più vicino, così la porta resta tutta per Aurelio.
-        let x = it.baseX + Math.sin((this.elapsed + it.seed) / 330) * it.amp;
-        for (const g of this.allGates) {
-          const [a, b] = g.poles;
-          if (!a.active || !b.active || it.y < a.y - 130 || it.y > a.y + 40) continue;   // si scansa già prima di arrivare alla porta
-          const lo = a.x - 22, hi = b.x + 22;
-          if (x <= lo || x >= hi) continue;
-          const toLeft = x - lo < hi - x;
-          x = (toLeft && lo > 16) || hi > W - 16 ? lo : hi;
-        }
-        it.x += (x - it.x) * Math.min(1, dt / 60);
-      }
+      // Sciatori (dal 03/12): scendono DRITTI nella loro corsia, tutti alla stessa velocità.
+      // La corsia è scelta alla partenza fuori da tutte le porte che incontreranno: non si scansano mai.
+      if (it.kind === 'sciatore' && !it.hitDone) it.setAngle(Math.sin((this.elapsed + it.seed) / 260) * 6);
       if (it.y > H + 40) it.destroy();
     }
 
@@ -160,7 +149,7 @@ export class MiniMontagna extends Phaser.Scene {
     this.spawnMs -= dt;
     if (this.spawnMs <= 0 && this.elapsed < M.pistaMs - 1500) {
       if (Math.random() < 0.6 && this.dist - this.lastGateDist >= M.gateMinDist) this.spawnGate();
-      else { this.spawnSkier(0); if (Math.random() < 0.25 + this.elapsed / M.pistaMs * 0.3) this.spawnSkier(-70); }
+      else { const x1 = this.spawnSkier(); if (x1 !== null && Math.random() < 0.25 + this.elapsed / M.pistaMs * 0.3) this.spawnSkier(x1); }
       this.spawnMs = Math.max(600, 1000 - this.elapsed / 1000 * 22);
     }
     if (Math.random() < dt / 500) {
@@ -272,14 +261,26 @@ export class MiniMontagna extends Phaser.Scene {
     this.gateList.push(gate); this.allGates.push(gate);
   }
 
-  spawnSkier(dy) {
-    const { l, r } = this.corridor(this.dist + H + 30 - dy);
-    const it = this.items.create(0, -30 + dy, 'sciatore').setScale(2).setDepth(3);
+  // Sciatore in linea retta: sceglie una corsia libera da tutte le porte che raggiungerà
+  // (va più veloce della pista, quindi può raggiungere solo le porte già sotto di lui).
+  // other = x di un altro sciatore partito insieme (stessa riga, ben distanziato). Ritorna la x o null.
+  spawnSkier(other = null) {
+    const { l, r } = this.corridor(this.dist + H + 30);
+    const reach = (1 - 1 / M.skierFast) * (H + 80) + 50;   // quanto "guadagna" sulle porte prima di uscire dallo schermo
+    const bad = [];
+    for (const g of this.allGates) {
+      const [a, b] = g.poles;
+      if (a.active && b.active && a.y > -70 && a.y < -30 + reach) bad.push([a.x - 26, b.x + 26]);
+    }
+    if (other !== null) bad.push([other - 44, other + 44]);
+    const ok = [];
+    for (let x = Math.ceil(l + 18); x <= r - 18; x += 4) if (!bad.some(([lo, hi]) => x > lo && x < hi)) ok.push(x);
+    if (!ok.length) return null;
+    const it = this.items.create(Phaser.Utils.Array.GetRandom(ok), -30, 'sciatore').setScale(2).setDepth(3);
     it.kind = 'sciatore'; it.seed = Math.random() * 3000;
-    it.amp = Math.min(35, (r - l) / 2 - 16);
-    it.baseX = Phaser.Math.Between(Math.ceil(l + 16 + it.amp), Math.floor(Math.max(l + 16 + it.amp, r - 16 - it.amp)));
-    it.fast = Phaser.Math.FloatBetween(M.skierFast[0], M.skierFast[1]);
-    it.x = it.baseX; it.body.setSize(8, 10).setOffset(3, 4);
+    it.fast = M.skierFast;
+    it.body.setSize(8, 10).setOffset(3, 4);
+    return it.x;
   }
 
   // Passare in mezzo a due pali = porta. Ogni N porte di fila: vin brulé (invincibile).

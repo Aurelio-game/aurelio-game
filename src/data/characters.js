@@ -89,7 +89,7 @@ export const MONTAGNA = {
   gateGapStart: 110,     // spazio tra i due pali di una porta (larghe: ci passano anche gli sciatori)
   gateGapEnd: 98,
   gateMinDist: 210,      // distanza minima (px) tra una porta e la successiva
-  skierFast: [1.35, 1.6], // velocità degli sciatori rispetto alla pista (era 1,6-1,95; dal 02/12 non entrano più nelle porte)
+  skierFast: 1.3,       // velocità degli sciatori rispetto alla pista: tutti uguali, in linea retta (dal 03/12)
   gatePoints: 20,        // punti per ogni porta (si sommano al premio se vince)
   gatesForBoost: 3,      // porte di fila per il vin brulé
   boostMs: 2500,         // durata vin brulé (invincibile)
@@ -403,9 +403,15 @@ export const HASHIMURI = {
   sipLoss: 0.45,         // un sorso di un Barbaro toglie il 45% dell'ultimo litro versato
   maxErrori: 3,          // al terzo errore si perde (solo nel livello)
   // eventi a copione, sempre uno alla volta: B = Barbaro, S = Sergio
-  events: ['francesco', 'antonio', 'sergio', 'francesco', 'sergio', 'antonio', 'sergio'],
-  firstAt: 5000,         // primo evento (ms dopo la partenza)
-  gapMs: 4200,           // pausa tra un evento e il successivo (per versare)
+  // dal 03/12 pom.: più Barbari (7) e 3 Sergio, sempre più rapidi
+  events: ['francesco', 'antonio', 'sergio', 'francesco', 'antonio', 'sergio', 'antonio', 'francesco', 'antonio', 'sergio'],
+  firstAt: 4500,         // primo evento (ms dopo la partenza)
+  gapMs: 3400,           // pausa tra un evento e il successivo (per versare)
+  gapMinMs: 2200,        // ...che si accorcia fino a questa negli ultimi attacchi
+  ramp: 0.07,            // ogni attacco è il 7% più veloce del precedente (l'ultimo ~1,6 volte il primo)
+  firstSlow: 0.75,       // il primo attacco dei Barbari e il primo di Sergio vanno più piano (c'è il suggerimento)
+  carlosEvery: 6500,     // ogni quanto Carlos scende in picchiata col bicchiere ad assaggiare
+  carlosSip: 0.15,       // quanto toglie l'assaggio di Carlos (dell'ultimo litro versato; non è un errore)
   rushGapMs: 900,        // a ingredienti finiti gli eventi rimasti arrivano di fila ("ULTIMO ASSALTO!")
   windupMs: 1500,        // Barbaro: carica comica (gambe a ruota sul posto) prima di partire
   approachMs: 2600,      // Barbaro: corsa verso il pentolone (si può respingere fino all'ultimo)
