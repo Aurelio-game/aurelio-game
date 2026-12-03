@@ -146,7 +146,7 @@ const CASES = {
   carlos: { scene: 'MiniHashimuri', play: ['play'], field: 'playT', ends: {
     'perso (i Barbari lo bevono)': async () => { await waitPhase('MiniHashimuri', ['play']); await sleep(800); await ev(() => { const s = window.game.scene.getScene('MiniHashimuri'); s.errori = 2; s.errore('antonio'); }); },
     'perso (vodka alla menta)': async () => { await waitPhase('MiniHashimuri', ['play']); await sleep(800); await ev(() => { const s = window.game.scene.getScene('MiniHashimuri'); s.errori = 2; s.errore('sergio'); }); },
-    'vinto (Carlos lo porta a Vittoria)': async () => { await waitPhase('MiniHashimuri', ['play']); await sleep(800); await ev(() => { const s = window.game.scene.getScene('MiniHashimuri'); s.fill = [1, 1, 1, 1, 1]; s.sugarTaps = 22; s.evIdx = 99; s.ev = null; }); },
+    'vinto (Carlos lo porta a Vittoria)': async () => { await waitPhase('MiniHashimuri', ['play']); await sleep(800); await ev(() => { const s = window.game.scene.getScene('MiniHashimuri'); s.fill = [1, 1, 1, 1, 1]; s.sugarTaps = 22; s.evIdx = 99; s.evs = {}; }); },
   }, leave: async () => {
     await waitPhase('MiniHashimuri', ['result'], 20000);
     const win = await ev(() => window.game.scene.getScene('MiniHashimuri').win_);

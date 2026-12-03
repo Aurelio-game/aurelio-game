@@ -403,13 +403,16 @@ export const HASHIMURI = {
   sipLoss: 0.45,         // un sorso di un Barbaro toglie il 45% dell'ultimo litro versato
   maxErrori: 3,          // al terzo errore si perde (solo nel livello)
   // eventi a copione, sempre uno alla volta: B = Barbaro, S = Sergio
-  // dal 03/12 pom.: più Barbari (7) e 3 Sergio, sempre più rapidi
-  events: ['francesco', 'antonio', 'sergio', 'francesco', 'antonio', 'sergio', 'antonio', 'francesco', 'antonio', 'sergio'],
-  firstAt: 4500,         // primo evento (ms dopo la partenza)
-  gapMs: 3400,           // pausa tra un evento e il successivo (per versare)
-  gapMinMs: 2200,        // ...che si accorcia fino a questa negli ultimi attacchi
-  ramp: 0.07,            // ogni attacco è il 7% più veloce del precedente (l'ultimo ~1,6 volte il primo)
-  firstSlow: 0.75,       // il primo attacco dei Barbari e il primo di Sergio vanno più piano (c'è il suggerimento)
+  // dal 03/12 sera: 14 attacchi (10 Barbari, 4 Sergio) che si possono SOVRAPPORRE (max 2 insieme):
+  // con una mano si versa, con l'altra si cacciano. Ogni attacco è più veloce del precedente.
+  events: ['francesco', 'antonio', 'sergio', 'francesco', 'antonio', 'sergio', 'francesco', 'antonio', 'francesco', 'sergio', 'antonio', 'francesco', 'antonio', 'sergio'],
+  firstAt: 4000,         // primo attacco (ms dopo la partenza)
+  gapMs: 2600,           // tempo tra l'INIZIO di un attacco e l'inizio del successivo...
+  gapMinMs: 1000,        // ...che scende fino a questo verso la fine
+  maxTogether: 2,        // attacchi contemporanei al massimo
+  hintGapMs: 4200,       // il primo attacco dei Barbari e il primo di Sergio arrivano da soli (c'è il suggerimento)
+  ramp: 0.06,            // ogni attacco il 6% più veloce del precedente (l'ultimo ~1,8 volte il primo)
+  firstSlow: 0.8,        // il primo attacco di ogni tipo va un po' più piano
   carlosEvery: 6500,     // ogni quanto Carlos scende in picchiata col bicchiere ad assaggiare
   carlosSip: 0.15,       // quanto toglie l'assaggio di Carlos (dell'ultimo litro versato; non è un errore)
   rushGapMs: 900,        // a ingredienti finiti gli eventi rimasti arrivano di fila ("ULTIMO ASSALTO!")

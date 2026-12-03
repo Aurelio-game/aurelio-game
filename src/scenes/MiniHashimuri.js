@@ -99,9 +99,9 @@ export class MiniHashimuri extends Phaser.Scene {
     this.fill = INGR.map(() => 0);        // litri versati (0-1) / zucchero (tocchi / obiettivo)
     this.sugarTaps = 0; this.sugarTarget = C.sugarTaps; this.extraSugar = 0;
     this.mint = 0;                        // quanto è verde (vodka alla menta)
-    this.holding = false; this.pourMs = 0;
+    this.holding = false; this.holdId = null; this.pourMs = 0;
     this.errori = 0; this.lastErr = null; this.caught = 0; this.respinti = 0;
-    this.evIdx = 0; this.ev = null; this.nextEvAt = C.firstAt; this.rush = false;
+    this.evIdx = 0; this.evs = {}; this.nextEvAt = C.firstAt; this.rush = false;   // evs: attacchi in corso (anche più di uno insieme)
     this.lineIdx = { francesco: 0, antonio: 0, sergio: 0, respinto: 0 };
     this.hinted = { barbari: false, sergio: false }; this.hint = null; this.assaggi = 0;
     this.drops = []; this.bubblesFx = []; this.sugarFx = [];
@@ -147,8 +147,8 @@ export class MiniHashimuri extends Phaser.Scene {
 
     // ---- input ----
     this.input.on('pointerdown', p => this.down(p));
-    this.input.on('pointerup', () => this.up());
-    this.input.on('pointerupoutside', () => this.up());
+    this.input.on('pointerup', p => this.up(p));
+    this.input.on('pointerupoutside', p => this.up(p));
     const onBlur = () => this.up();
     this.game.events.on('blur', onBlur);
     this.game.events.on('hidden', onBlur);
@@ -244,12 +244,13 @@ export class MiniHashimuri extends Phaser.Scene {
   }
 
   // le bottiglie si spengono mentre qualcuno sta attaccando il pentolone: c'è da fare una cosa sola alla volta
-  locked() { return !!this.ev && !this.ev.done; }
+  // dal 03/12 sera le bottiglie non si spengono più: con una mano si versa, con l'altra si cacciano gli attacchi
+  locked() { return false; }
 
   // ================= INTRO =================
   intro() {
     const g = this.add.container(0, 0).setDepth(40);
-    const cy = H / 2 - 6, hh = this.epilogo ? 318 : 336;
+    const cy = H / 2 - 4, hh = this.epilogo ? 344 : 362;
     g.add(this.add.rectangle(W / 2, cy, W - 20, hh, 0x1a1423, 0.95).setStrokeStyle(3, 0xf4d03f));
     let y = cy - hh / 2 + 18;
     if (this.epilogo) { g.add(txt(this, W / 2, y, 'PRIMA DEL GRAN FINALE...', 7, '#bfe3f0')); y += 18; }
@@ -272,6 +273,7 @@ export class MiniHashimuri extends Phaser.Scene {
     const x = this.add.graphics(); x.lineStyle(3, 0xff6b5b).lineBetween(32, y - 12, 52, y + 12).lineBetween(52, y - 12, 32, y + 12); g.add(x);
     g.add(this.add.image(78, y, 'sergio').setScale(1.4));
     g.add(txt(this, 94, y, 'NIENTE VODKA\nALLA MENTA!', 7, '#ff6b5b', 0).setOrigin(0, 0.5)); y += 28;
+    g.add(txt(this, W / 2, y, "USA DUE DITA: UNO VERSA,\nL'ALTRO CACCIA!", 7, '#f4d03f')); y += 26;
     if (!this.epilogo) { g.add(txt(this, W / 2, y, '3 ERRORI = PERSO', 7, '#ff9ecb')); y += 18; }
     const go = txt(this, W / 2, y + 4, 'TOCCA PER PARTIRE', 8, '#f08a24');
     g.add(go); this.tweens.add({ targets: go, alpha: 0.2, duration: 450, yoyo: true, repeat: -1 });
@@ -291,32 +293,44 @@ export class MiniHashimuri extends Phaser.Scene {
     if (this.phase === 'intro') { if (this.canStart) this.startGame(); return; }
     if (this.phase === 'result') { if (this.canLeave) this.leave(); return; }
     if (this.phase !== 'play') return;
-    // prima i personaggi che attaccano (area di tocco molto più grande dello sprite)
-    if (this.ev && !this.ev.done && this.hitEvent(p.x, p.y)) { this.repel(); return; }
-    if (p.y < BAR_TOP || this.locked()) return;
+    // prima i personaggi che attaccano (area di tocco molto più grande dello sprite): vince il più vicino al dito
+    let best = null, bd = Infinity;
+    for (const e of Object.values(this.evs)) {
+      if (e.done) continue;
+      const d = this.hitEvent(e, p.x, p.y);
+      if (d < bd) { bd = d; best = e; }
+    }
+    if (best) { this.repel(best); return; }
+    if (p.y < BAR_TOP) return;
     const i = Math.floor(p.x / SLOT_W), cur = this.current();
     if (i !== cur) {   // bottiglia sbagliata: piccolo scossone sul prossimo ingrediente
       if (cur >= 0) this.tweens.add({ targets: this.slotIcons[cur], angle: { from: -15, to: 15 }, duration: 60, yoyo: true, repeat: 2, onComplete: () => this.slotIcons[cur].setAngle(0) });
       return;
     }
     if (INGR[i].sugar) this.sugarTap();
-    else this.holding = true;
+    else { this.holding = true; this.holdId = p.id; }   // si versa finché resta giù QUESTO dito
   }
 
-  up() { this.holding = false; }
+  // si smette di versare solo quando si alza il dito che teneva la bottiglia (l'altro può toccare gli attacchi)
+  up(p) { if (!p || p.id === this.holdId) { this.holding = false; this.holdId = null; } }
 
-  hitEvent(x, y) {
-    const e = this.ev;
+  // distanza del tocco da chi attacca (Infinity = mancato)
+  hitEvent(e, x, y) {
     if (e.who === 'sergio') {
-      if (!['sneak', 'reveal'].includes(e.st)) return false;
-      return Math.abs(x - this.serg.x) < 36 && y > SERGIO_FEET - 96 && y < TABLE_TOP + 4;
+      if (!['sneak', 'reveal'].includes(e.st)) return Infinity;
+      const cy = SERGIO_FEET - 46;
+      return Math.abs(x - this.serg.x) < 36 && y > SERGIO_FEET - 98 && y < SERGIO_FEET + 6 ? Math.hypot(x - this.serg.x, y - cy) : Infinity;
     }
-    if (!['windup', 'approach', 'stretch'].includes(e.st)) return false;
+    if (!['windup', 'approach', 'stretch'].includes(e.st)) return Infinity;
     const b = this.barb[e.who];
-    const inBody = Math.abs(x - b.x) < 40 && y > FLOOR_FEET - 110 && y < BAR_TOP;
     const hx = this.heads[e.who].x, hy = this.heads[e.who].y - 24;
-    return inBody || Math.hypot(x - hx, y - hy) < 34;
+    const dh = Math.hypot(x - hx, y - hy);
+    if (dh < 34) return dh * 0.8;   // la testa (anche col collo allungato) ha la precedenza
+    const inBody = Math.abs(x - b.x) < 40 && y > FLOOR_FEET - 100 && y < BAR_TOP;
+    return inBody ? Math.hypot(x - b.x, y - (FLOOR_FEET - 50)) : Infinity;
   }
+
+  activeCount() { return Object.values(this.evs).filter(e => !e.done).length; }
 
   // ================= INGREDIENTI =================
   updatePour(dt) {
@@ -359,23 +373,31 @@ export class MiniHashimuri extends Phaser.Scene {
       this.rush = true; this.nextEvAt = Math.min(this.nextEvAt, this.t + 600);
       this.floatTxt(W / 2, 200, 'ULTIMO ASSALTO!', '#ff6b5b');
     }
-    if (!this.ev && this.evIdx < C.events.length && this.t >= this.nextEvAt) this.startEvent(C.events[this.evIdx++]);
-    if (this.ev) {
-      this.ev.t += dt;
-      if (this.ev.who === 'sergio') this.updateSergio(dt); else this.updateBarbaro(dt);
-      if (this.ev?.done) { this.ev = null; this.nextEvAt = this.t + (this.rush ? C.rushGapMs : lerp(C.gapMs, C.gapMinMs, this.evIdx / C.events.length)); }
+    // Gli attacchi partono a intervalli fissi (dall'inizio del precedente) e si possono sovrapporre,
+    // al massimo C.maxTogether insieme e mai lo stesso personaggio due volte.
+    if (this.evIdx < C.events.length && this.t >= this.nextEvAt) {
+      const who = C.events[this.evIdx];
+      if (!this.evs[who] && this.activeCount() < C.maxTogether) {
+        this.evIdx++;
+        this.nextEvAt = this.t + (this.rush ? C.rushGapMs : lerp(C.gapMs, C.gapMinMs, this.evIdx / C.events.length));
+        this.startEvent(who);
+      }
+    }
+    for (const [who, e] of Object.entries(this.evs)) {
+      e.t += dt;
+      if (who === 'sergio') this.updateSergio(e, dt); else this.updateBarbaro(e, dt);
+      if (e.done) delete this.evs[who];
     }
     // pronto: tutti gli ingredienti e nessun attacco in corso o in arrivo
-    if (allDone && !this.ev && this.evIdx >= C.events.length && this.phase === 'play') this.winSequence();
+    if (allDone && !this.activeCount() && this.evIdx >= C.events.length && this.phase === 'play') this.winSequence();
   }
 
   startEvent(who) {
-    this.holding = false;
     const kind = who === 'sergio' ? 'sergio' : 'barbari';
     let spd = 1 + C.ramp * (this.evIdx - 1);
     const first = !this.hinted[kind];
-    if (first) { this.hinted[kind] = true; spd = C.firstSlow; }
-    this.ev = { who, st: who === 'sergio' ? 'sneak' : 'windup', t: 0, done: false, spd };
+    if (first) { this.hinted[kind] = true; spd = C.firstSlow; this.nextEvAt = Math.max(this.nextEvAt, this.t + C.hintGapMs); }   // il primo di ogni tipo arriva da solo
+    this.evs[who] = { who, st: who === 'sergio' ? 'sneak' : 'windup', t: 0, done: false, spd, born: this.t };
     if (first) this.showHint(who);
     if (who === 'sergio') {
       Object.assign(this.serg, { x: DOOR_X + 4, state: 'sneak', bottle: 0 });
@@ -387,26 +409,26 @@ export class MiniHashimuri extends Phaser.Scene {
     }
   }
 
-  setEv(st) { this.ev.st = st; this.ev.t = 0; }
+  setEv(e, st) { e.st = st; e.t = 0; }
 
-  updateBarbaro(dt) {
-    const e = this.ev, B = BARB[e.who], b = this.barb[e.who];
+  updateBarbaro(e, dt) {
+    const B = BARB[e.who], b = this.barb[e.who];
     b.spin += dt * 0.05;
     if (e.st === 'windup') {
       b.x = B.home + Math.sin(e.t / 30) * 2;          // gambe a ruota sul posto, tremolio
-      if (e.t >= C.windupMs / e.spd) this.setEv('approach');
+      if (e.t >= C.windupMs / e.spd) this.setEv(e, 'approach');
     } else if (e.st === 'approach') {
       const k = Math.min(1, e.t / (C.approachMs / e.spd));
       b.x = lerp(B.home, B.near, k * k);
       if (Math.random() < dt / 70) this.dust(b.x - B.dir * 10, FLOOR_FEET - 2);
-      if (k >= 1) this.setEv('stretch');
+      if (k >= 1) this.setEv(e, 'stretch');
     } else if (e.st === 'stretch') {
       b.neck = ease(Math.min(1, e.t / 450));            // collo che si allunga fino al bordo del pentolone
-      if (e.t >= 450) { this.setEv('drink'); this.barbaroSip(e.who); }
+      if (e.t >= 450) { this.setEv(e, 'drink'); this.barbaroSip(e.who); }
     } else if (e.st === 'drink') {
       b.neck = 1;
       if (e.t % 260 < dt) sfx.sip();
-      if (e.t >= 900) this.setEv('back');
+      if (e.t >= 900) this.setEv(e, 'back');
     } else if (e.st === 'back') {
       const k = Math.min(1, e.t / 800);
       b.neck = 1 - ease(Math.min(1, k * 2));
@@ -418,15 +440,15 @@ export class MiniHashimuri extends Phaser.Scene {
       b.x = lerp(e.fromX, B.home - B.dir * 26, ease(k));
       b.ang = -B.dir * 720 * ease(k);
       b.offY = -Math.sin(k * Math.PI) * 40;
-      if (k >= 1) { b.ang = 0; b.offY = 0; this.setEv('dizzy'); }
+      if (k >= 1) { b.ang = 0; b.offY = 0; this.setEv(e, 'dizzy'); }
     } else if (e.st === 'dizzy') {
       b.x = lerp(B.home - B.dir * 26, B.home, Math.min(1, e.t / 600));
       if (e.t >= 900) { b.x = B.home; e.done = true; }
     }
   }
 
-  updateSergio(dt) {
-    const e = this.ev, s = this.serg;
+  updateSergio(e, dt) {
+    const s = this.serg;
     if (e.st === 'sneak') {
       const sneak = C.sneakMs / e.spd;
       const k = Math.min(1, e.t / sneak);
@@ -436,15 +458,15 @@ export class MiniHashimuri extends Phaser.Scene {
       s.x = lerp(DOOR_X + 4, SERGIO_STOP, Math.min(1, (step + ease(Math.min(1, inStep * 1.6))) / (sneak / 400)));
       s.look = Math.floor(e.t / 700) % 2 ? 1 : -1;
       if (k >= 1) {
-        this.setEv('reveal'); s.bottle = 1;
+        this.setEv(e, 'reveal'); s.bottle = 1;
         this.say('sergio', C.lines.sergioReveal[0], 1500);
       }
     } else if (e.st === 'reveal') {
       s.look = -1;
-      if (e.t >= C.revealMs / e.spd) { this.setEv('pour'); this.mintIn(); }
+      if (e.t >= C.revealMs / e.spd) { this.setEv(e, 'pour'); this.mintIn(); }
     } else if (e.st === 'pour') {
       s.bottle = 2;
-      if (e.t >= 900) { this.setEv('leave'); s.bottle = 0; }
+      if (e.t >= 900) { this.setEv(e, 'leave'); s.bottle = 0; }
     } else if (e.st === 'leave' || e.st === 'caught') {
       s.look = 1;
       const dur = e.st === 'caught' ? 900 : 1100;
@@ -467,7 +489,7 @@ export class MiniHashimuri extends Phaser.Scene {
   updateHint() {
     const h = this.hint;
     if (!h) return;
-    const e = this.ev;
+    const e = this.evs[h.who];
     if (!e || e.who !== h.who || !['windup', 'approach', 'stretch', 'sneak', 'reveal'].includes(e.st) || this.phase !== 'play') { h.destroy(); this.hint = null; return; }
     // scritta sopra il fumetto della battuta, mano che punta sul personaggio
     let x, y, hy;
@@ -479,20 +501,19 @@ export class MiniHashimuri extends Phaser.Scene {
   }
 
   // tocco su chi attacca
-  repel() {
-    const e = this.ev;
+  repel(e) {
     sfx.smash();
     this.cameras.main.shake(90, 0.004);
     if (e.who === 'sergio') {
       this.caught++;
-      this.serg.bottle = 0; this.setEv('caught'); e.fromX = this.serg.x;
+      this.serg.bottle = 0; this.setEv(e, 'caught'); e.fromX = this.serg.x;
       this.say('aurelio', C.lines.sergioStop, 1400);
       this.time.delayedCall(500, () => this.say('sergio', C.lines.sergioCaught, 1300));
       this.floatTxt(this.serg.x, SERGIO_FEET - 100, 'BECCATO!', '#f4d03f');
       return;
     }
     const b = this.barb[e.who];
-    e.fromX = b.x; this.setEv('repelled'); this.respinti++;
+    e.fromX = b.x; this.setEv(e, 'repelled'); this.respinti++;
     const L = C.lines.respinto;
     this.say('aurelio', L[this.lineIdx.respinto++ % L.length], 1000);
     this.floatTxt(b.x, FLOOR_FEET - 100, 'SBAM!', '#ffffff');
@@ -653,7 +674,7 @@ export class MiniHashimuri extends Phaser.Scene {
   drawBarbaro(who, k, dt) {
     const B = BARB[who], b = this.barb[who], g = this.bodyG[who], head = this.heads[who];
     g.clear();
-    const e = this.ev && this.ev.who === who ? this.ev : null;
+    const e = this.evs[who] || null;
     const st = e ? e.st : (this.finSt?.[who] || 'idle');
     const sc = 3;
     // in attesa: ogni tanto "vuole partire ma resta fermo" (gambe a ruota sul posto)
@@ -801,10 +822,10 @@ export class MiniHashimuri extends Phaser.Scene {
   // Sergio in punta di piedi, con la vodka alla menta dietro la schiena
   drawSergio() {
     const s = this.serg, g = this.sergioG; g.clear();
-    const on = s.state !== 'off' && (this.ev?.who === 'sergio' || this.finSergio);
-    this.sergioHead.setVisible(on); this.minta.setVisible(on && (s.bottle > 0 || this.finSergio || this.ev?.st === 'sneak'));
+    const on = s.state !== 'off' && (!!this.evs.sergio || this.finSergio);
+    this.sergioHead.setVisible(on); this.minta.setVisible(on && (s.bottle > 0 || this.finSergio || this.evs.sergio?.st === 'sneak'));
     if (!on) return;
-    const sc = SERGIO_SC, st = this.finSergio ? 'end' : this.ev.st;
+    const sc = SERGIO_SC, st = this.finSergio ? 'end' : this.evs.sergio.st;
     const sneaking = st === 'sneak' || st === 'leave' || st === 'caught';
     const tip = sneaking ? Math.abs(Math.sin(this.t / (st === 'caught' ? 50 : 110))) * 4 : 0;   // in punta di piedi
     const x = s.x, feet = SERGIO_FEET - tip;
@@ -854,7 +875,7 @@ export class MiniHashimuri extends Phaser.Scene {
       if (this.phase === 'play') {
         c.nextDive -= dt;
         // ogni tanto scende in picchiata col bicchiere ad assaggiare (mai durante un attacco)
-        if (c.nextDive <= 0 && !this.ev && !this.rush && this.t + 1200 < this.nextEvAt) {
+        if (c.nextDive <= 0 && !this.activeCount() && !this.rush && this.t + 1200 < this.nextEvAt) {
           c.nextDive = C.carlosEvery + Math.random() * 1500; c.dive = { t: 0, x0: c.x, y0: c.y, sipped: false };
           this.time.delayedCall(300, () => this.cry());
         }
@@ -1024,8 +1045,9 @@ export class MiniHashimuri extends Phaser.Scene {
   loseSequence() {
     if (this.phase !== 'play') return;
     this.phase = 'end'; this.holding = false; this.win_ = false; this.desire = 1;
-    if (this.ev) this.ev.done = true;
-    this.ev = null; this.finSt = {};
+    for (const e of Object.values(this.evs)) e.done = true;
+    this.evs = {}; this.finSt = {}; this.serg.state = this.serg.state === 'off' ? 'off' : 'end';
+    for (const k of Object.keys(BARB)) Object.assign(this.barb[k], { ang: 0, offY: 0 });
     sfx.over();
     const c = this.carlos;
     c.override = { x: c.x, y: c.y };
