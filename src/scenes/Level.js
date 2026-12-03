@@ -15,7 +15,7 @@ export class Level extends Phaser.Scene {
     this.boss = null; this.nextBossAt = BOSS.firstAt; this.bossLine = null; this.ticketPunch = false;
     this.frozen = false; this.ended = false;
     this.camparino = false; // diventa true solo dopo aver battuto Antonio in QUESTA partita: spritz -> camparini
-    // Hashimuri (Carlos): none -> waiting (dopo il 4° amico) -> falling -> playing -> done | missed (= torna come epilogo)
+    // Hashimuri (Carlos): none -> waiting (dopo il 4° amico) -> abducting (Carlos rapisce Aurelio) -> playing -> done | missed (= torna come epilogo)
     this.hashi = 'none'; this.hashiAt = 0; this.thief = null;
     makeHashimuriTex(this);
 
@@ -36,10 +36,20 @@ export class Level extends Phaser.Scene {
 
     // Controlli: trascina il dito (o tieni premuto) per spostarti; frecce su PC
     this.targetX = null;
-    this.input.on('pointerdown', p => { this.targetX = p.x; });
-    this.input.on('pointermove', p => { if (p.isDown) this.targetX = p.x; });
+    this.pausedGame = false;
+    this.input.on('pointerdown', p => {
+      if (this.pausedGame) { if (Date.now() - this.pausedAt > 300) this.resumeGame(); return; }
+      if (p.y < 28 && p.x > W - 30 && !this.frozen && !this.ended) { this.pauseGame(); return; }   // pulsante pausa
+      this.targetX = p.x;
+    });
+    this.input.on('pointermove', p => { if (p.isDown && !this.pausedGame) this.targetX = p.x; });
     this.input.on('pointerup', () => { this.targetX = null; });
     this.keys = this.input.keyboard?.createCursorKeys();
+    this.input.keyboard?.on('keydown-P', () => { if (this.pausedGame) this.resumeGame(); else this.pauseGame(); });
+    // se si cambia app o si spegne lo schermo, il gioco va in pausa da solo
+    const onHidden = () => this.pauseGame();
+    this.game.events.on('hidden', onHidden);
+    this.events.once('shutdown', () => this.game.events.off('hidden', onHidden));
 
     this.physics.add.overlap(this.player, this.items, (pl, it) => this.onTouch(it));
 
@@ -59,7 +69,11 @@ export class Level extends Phaser.Scene {
     this.add.rectangle(W / 2, 12, W, 24, 0x1a1423, 0.6).setDepth(20);
     this.scoreText = txt(this, 8, 12, '0', 8, '#f4d03f', 0).setOrigin(0, 0.5).setDepth(21);
     this.hearts = [];
-    for (let i = 0; i < LEVEL.maxLives; i++) this.hearts.push(this.add.image(W - 12 - i * 13, 12, 'cuore').setScale(1.3).setDepth(21));
+    for (let i = 0; i < LEVEL.maxLives; i++) this.hearts.push(this.add.image(W - 32 - i * 13, 12, 'cuore').setScale(1.3).setDepth(21));
+    // pulsante pausa (in alto a destra, solo nel livello principale)
+    const pb = this.add.graphics().setDepth(21);
+    pb.fillStyle(0x1a1423, 0.8).fillRect(W - 21, 3, 18, 18).lineStyle(1, 0xc8b49a).strokeRect(W - 21, 3, 18, 18);
+    pb.fillStyle(0xf4f1ea).fillRect(W - 16, 7, 3, 10).fillRect(W - 11, 7, 3, 10);
     this.effectText = txt(this, W / 2, 62, '', 7, '#bfe3f0').setDepth(21).setWordWrapWidth(W - 20).setOrigin(0.5, 0);
 
     // Leggenda amici: facce scure finché non li batti, poi si colorano
@@ -181,13 +195,13 @@ export class Level extends Phaser.Scene {
       else { this.spawnRandom(fall); this.spawnMs = Math.max(450, 950 - this.elapsed / 1000 * 9); }
     }
     // mentre c'è la Maggipinto non arrivano amici
-    if (!this.boss && this.hashi !== 'falling' && this.elapsed >= this.nextFriendAt && !this.items.getChildren().some(i => i.kind === 'friend')) {
+    if (!this.boss && this.elapsed >= this.nextFriendAt && !this.items.getChildren().some(i => i.kind === 'friend')) {
       this.spawnFriend(fall);
       this.nextFriendAt = this.elapsed + 14000;
     }
-    if (!this.boss && this.hashi !== 'falling' && this.elapsed >= this.nextBossAt) this.startBoss();
-    // il pentolone dell'Hashimuri (dopo il 4° amico battuto, mai mentre c'è la Maggipinto)
-    if (this.hashi === 'waiting' && !this.boss && this.elapsed >= this.hashiAt && !this.items.getChildren().some(i => i.kind === 'friend')) this.spawnHashi(fall);
+    if (!this.boss && this.elapsed >= this.nextBossAt) this.startBoss();
+    // Carlos rapisce Aurelio e lo porta all'Hashimuri (dopo il 4° amico battuto, mai mentre c'è la Maggipinto)
+    if (this.hashi === 'waiting' && !this.boss && this.elapsed >= this.hashiAt && !this.items.getChildren().some(i => i.kind === 'friend')) { this.abduct(false); return; }
     this.updateThief(dt);
     if (this.boss) this.updateBoss(t, dt, fall);
     this.updateDim(dt);
@@ -423,12 +437,6 @@ export class Level extends Phaser.Scene {
       return;
     }
 
-    if (k === 'hashimuri') {   // il pentolone di Carlos: parte il suo mini-gioco
-      it.taken = true; it.destroy(); this.hashi = 'playing';
-      sfx.friend(); this.startHashi(false);
-      return;
-    }
-
     if (k === 'friend') {
       const f = it.friend; it.destroy(); this.lastFriend = f;
       if (!this.friendsFound.includes(f)) this.friendsFound.push(f);
@@ -523,12 +531,13 @@ export class Level extends Phaser.Scene {
     // epilogo dell'Hashimuri finito: si va al Finale
     if (res?.mini === 'hashimuri' && res.epilogo) { this.scene.start('Finale', { score: this.score() }); return; }
     // pulisce gli ostacoli vicini ad Aurelio per non farlo colpire appena torna
-    for (const it of [...this.items.getChildren()]) if (it.y > H / 2 && it.kind !== 'friend' && it.kind !== 'hashimuri') it.destroy();
+    for (const it of [...this.items.getChildren()]) if (it.y > H / 2 && it.kind !== 'friend') it.destroy();
     this.hurtMs = 1200;
     this.physics.resume(); this.frozen = false;
     if (!res) return;
     const p = this.player;
     if (res.mini === 'hashimuri') {   // Carlos non è nella leggenda: niente vita in più né faccia colorata
+      p.setPosition(W / 2, PLAYER_Y).setAngle(0).setVisible(true);   // Carlos lo riporta giù
       if (res.win) {
         this.hashi = 'done'; this.addBonus(HASHIMURI.points); sfx.boost();
         this.floatText(p.x, p.y - 50, 'HASHIMURI! +' + HASHIMURI.points, '#f4d03f');
@@ -638,23 +647,68 @@ export class Level extends Phaser.Scene {
     this.ended = true; this.physics.pause(); sfx.win();
     this.floatText(W / 2, H / 2, 'TUTTI BATTUTI!', '#f4d03f');
     // Hashimuri non consegnato (mai preso o perso): prima del Finale c'è l'epilogo con Carlos
-    if (this.hashi !== 'done') { this.time.delayedCall(1500, () => this.startHashi(true)); return; }
+    if (this.hashi !== 'done') { this.time.delayedCall(1500, () => this.abduct(true)); return; }
     this.time.delayedCall(1500, () => this.scene.start('Finale', { score: this.score() }));
   }
 
   // ---------- Hashimuri (Carlos) ----------
-  // Pentolone enorme (circa metà strada) con l'alone delle cose buone che gira: si vede che va preso
-  spawnHashi(fall) {
-    this.hashi = 'falling';
-    const it = this.items.create(W / 2 + Phaser.Math.Between(-40, 40), -50, 'hb_pot').setScale(3.6).setDepth(3);
-    it.kind = 'hashimuri'; it.seed = 0; it.visScale = 3.6; it.auraScale = 5.2; it.spinMs = 320;
-    it.body.setSize(24, 20).setOffset(3, 4);
-    it.setVelocityY(fall * HASHIMURI.fall);
-    this.addAura(it, 'hb_pot', 0xf4d03f);
-    it.vis.setScale(3.6);
-    it.label = txt(this, it.x, it.y - 60, 'HASHIMURI!', 9, '#f4d03f').setDepth(4);
-    it.once('destroy', () => { it.label.destroy(); if (!it.taken && this.hashi === 'falling') this.hashi = 'missed'; });
-    sfx.friend();
+  // Carlos (l'aquila) arriva in picchiata, afferra Aurelio per la maglietta e vola via con lui:
+  // poi parte il mini-gioco dell'Hashimuri. Succede anche nell'epilogo, prima del Finale.
+  abduct(epilogo) {
+    if (!epilogo) this.hashi = 'abducting';
+    this.frozen = true; this.targetX = null; this.physics.pause();
+    const p = this.player;
+    [this.racket, this.mic, this.ticket, this.crutches].forEach(o => o.setVisible(false));
+    p.setAngle(0).clearTint().setAlpha(1).setFlipX(false);
+    const fromRight = p.x < W / 2;
+    const c = this.add.image(fromRight ? W + 50 : -50, -40, 'carlos').setScale(2).setDepth(4.5).setFlipX(!fromRight);   // dietro ad Aurelio: si vede la sua faccia
+    let up = true;
+    const flap = this.time.addEvent({ delay: 110, loop: true, callback: () => { up = !up; c.setTexture(up ? 'carlos' : 'carlos_giu'); } });
+    const screech = () => sfx.tone([1400, 1100, 1600, 1200], 0.05, 'sawtooth', 0.05);
+    screech();
+    this.floatText(W / 2, 110, HASHIMURI.lines.carlos, '#bfe3f0');
+    // picchiata: in orizzontale frena, in verticale accelera (curva a parabola)
+    const gx = p.x, gy = p.y - 34;   // artigli sul colletto della maglietta
+    this.tweens.add({ targets: c, x: gx, duration: 900, ease: 'Sine.out' });
+    this.tweens.add({ targets: c, y: gy, angle: fromRight ? -15 : 15, duration: 900, ease: 'Quad.in', onComplete: () => {
+      // presa!
+      c.setAngle(0); screech(); sfx.hit();
+      this.cameras.main.shake(180, 0.008);
+      this.floatText(p.x, p.y - 60, '¡CARLOS!', '#ff9ecb');
+      this.time.delayedCall(350, () => {
+        // via in volo con Aurelio appeso per la maglietta
+        const t0 = this.time.now;
+        this.tweens.add({ targets: c, y: -90, x: fromRight ? gx - 50 : gx + 50, duration: 1300, ease: 'Quad.in',
+          onUpdate: () => p.setPosition(c.x, c.y + 34).setAngle(Math.sin((this.time.now - t0) / 70) * 14),
+          onComplete: () => {
+            flap.remove(); c.destroy();
+            if (!epilogo) this.hashi = 'playing';
+            this.startHashi(epilogo);
+          } });
+      });
+    } });
+  }
+
+  // ---------- pausa (solo nel livello principale) ----------
+  pauseGame() {
+    if (this.pausedGame || this.frozen || this.ended) return;
+    this.pausedGame = true; this.pausedAt = Date.now();
+    this.frozen = true; this.targetX = null; this.physics.pause();
+    this.tweens.pauseAll(); this.time.paused = true;
+    const g = this.add.container(0, 0).setDepth(60);
+    g.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.55));
+    g.add(this.add.rectangle(W / 2, H / 2, 200, 90, 0x1a1423, 0.95).setStrokeStyle(3, 0xf4d03f));
+    g.add(txt(this, W / 2, H / 2 - 14, 'PAUSA', 14, '#f4d03f'));
+    g.add(txt(this, W / 2, H / 2 + 20, 'TOCCA PER CONTINUARE', 8, '#f08a24'));
+    this.pauseBox = g;
+  }
+
+  resumeGame() {
+    if (!this.pausedGame) return;
+    this.pausedGame = false;
+    this.pauseBox?.destroy(); this.pauseBox = null;
+    this.time.paused = false; this.tweens.resumeAll();
+    this.targetX = null; this.frozen = false; this.physics.resume();
   }
 
   startHashi(epilogo) {
