@@ -44,7 +44,7 @@ async function launchMini(key, scene) {
 const mini = s => `window.game.scene.getScene('${s}')`;
 let burracoWin = null, saggioWin = null;
 // Solo sette vinto (decima convalidata)
-const sergioWin = async () => { await waitPhase('MiniSoloDieci', ['play']); await sleep(1500); await ev(() => { const s = window.game.scene.getScene('MiniSoloDieci'); s.sCount = 14; s.real = 11; s.repT = 100; s.queue = []; s.seg = { type: 'look', ms: 500 }; s.segT = 0; s.check = { resolved: false }; }); };
+const sergioWin = async () => { await waitPhase('MiniSoloDieci', ['play']); await sleep(1500); await ev(() => { const s = window.game.scene.getScene('MiniSoloDieci'); s.sCount = 16; s.real = 11; s.repT = 100; s.queue = []; s.seg = { type: 'look', ms: 500 }; s.segT = 0; s.check = { resolved: false }; }); };
 async function waitPhase(scene, phases, ms = 15000) {
   try { await page.waitForFunction(([s, ph]) => ph.includes(window.game.scene.getScene(s).phase), [scene, phases], { timeout: ms }); return true; }
   catch { return false; }

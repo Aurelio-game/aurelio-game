@@ -19,6 +19,7 @@ export class MiniMontagna extends Phaser.Scene {
     this.phase = 'intro'; this.elapsed = 0; this.crashes = 0; this.stunMs = 0;
     this.canStart = false; this.canLeave = false; this.win = false; this.arrived = false; this.gloveGone = false;
     this.dist = 0; this.gates = 0; this.streak = 0; this.invMs = 0; this.gateList = []; this.allGates = []; this.lastGateX = null; this.lastGateDist = -9999;
+    this.singles = []; this.lastSingleDist = -9999;
     this.bg = this.add.tileSprite(W / 2, H / 2, W, H, 'snow');
     this.items = this.physics.add.group();
     this.decor = this.add.group();
@@ -98,7 +99,7 @@ export class MiniMontagna extends Phaser.Scene {
 
   updatePista(dt) {
     this.elapsed += dt;
-    const speed = 150 + this.elapsed / 1000 * 4;
+    const speed = M.speedStart + this.elapsed / 1000 * M.speedGain;
     const stunned = this.stunMs > 0;
     const scroll = (stunned ? speed * 0.25 : speed) * dt / 1000;
     this.dist += scroll;
@@ -125,7 +126,7 @@ export class MiniMontagna extends Phaser.Scene {
       p.setAngle(Math.sin(this.elapsed / 60) * 8);
     } else {
       this.stars.setVisible(false); p.setAngle(0);
-      const step = 240 * dt / 1000;
+      const step = M.moveSpeed * dt / 1000;
       if (this.keys?.left.isDown) p.x -= step;
       else if (this.keys?.right.isDown) p.x += step;
       else if (this.targetX !== null) { const dx = this.targetX - p.x; p.x += Math.sign(dx) * Math.min(Math.abs(dx), step); }
@@ -148,9 +149,11 @@ export class MiniMontagna extends Phaser.Scene {
     // Comparsa ostacoli e decorazioni
     this.spawnMs -= dt;
     if (this.spawnMs <= 0 && this.elapsed < M.pistaMs - 1500) {
-      if (Math.random() < 0.6 && this.dist - this.lastGateDist >= M.gateMinDist) this.spawnGate();
-      else { const x1 = this.spawnSkier(); if (x1 !== null && Math.random() < 0.25 + this.elapsed / M.pistaMs * 0.3) this.spawnSkier(x1); }
-      this.spawnMs = Math.max(600, 1000 - this.elapsed / 1000 * 22);
+      const k = this.elapsed / M.pistaMs;
+      if (Math.random() < 0.55 && this.dist - this.lastGateDist >= M.gateMinDist && this.dist - this.lastSingleDist >= M.singleMinDist) this.spawnGate();
+      else if (Math.random() < M.singleChance && this.dist - this.lastGateDist >= M.singleMinDist && this.dist - this.lastSingleDist >= 60) this.spawnSingle();
+      else { const x1 = this.spawnSkier(); if (x1 !== null && Math.random() < M.pairStart + k * (M.pairEnd - M.pairStart)) this.spawnSkier(x1); }
+      this.spawnMs = Math.max(M.spawnMin, M.spawnStart - k * (M.spawnStart - M.spawnMin));
     }
     if (Math.random() < dt / 500) {
       const x = Math.random() < 0.5 ? Phaser.Math.Between(0, 8) : Phaser.Math.Between(W - 8, W);
@@ -261,6 +264,16 @@ export class MiniMontagna extends Phaser.Scene {
     this.gateList.push(gate); this.allGates.push(gate);
   }
 
+  // Palo singolo (dal 04/12): non è una porta, va solo evitato. Mai troppo vicino a una porta.
+  spawnSingle() {
+    const { l, r } = this.corridor(this.dist + H + 30);
+    // di preferenza vicino a dove sta Aurelio, così obbliga a spostarsi
+    const x = Phaser.Math.Clamp(this.player.x + Phaser.Math.Between(-60, 60), l + 20, r - 20);
+    const it = this.items.create(x, -30, 'palo').setScale(2).setDepth(3);
+    it.kind = 'palo'; it.single = true; it.body.setSize(5, 7).setOffset(1, 8);
+    this.singles.push(it); this.lastSingleDist = this.dist;
+  }
+
   // Sciatore in linea retta: sceglie una corsia libera da tutte le porte che raggiungerà
   // (va più veloce della pista, quindi può raggiungere solo le porte già sotto di lui).
   // other = x di un altro sciatore partito insieme (stessa riga, ben distanziato). Ritorna la x o null.
@@ -272,6 +285,8 @@ export class MiniMontagna extends Phaser.Scene {
       const [a, b] = g.poles;
       if (a.active && b.active && a.y > -70 && a.y < -30 + reach) bad.push([a.x - 26, b.x + 26]);
     }
+    this.singles = this.singles.filter(p => p.active);
+    for (const p of this.singles) if (p.y > -70 && p.y < -30 + reach) bad.push([p.x - 22, p.x + 22]);   // non passano sui pali singoli
     if (other !== null) bad.push([other - 44, other + 44]);
     const ok = [];
     for (let x = Math.ceil(l + 18); x <= r - 18; x += 4) if (!bad.some(([lo, hi]) => x > lo && x < hi)) ok.push(x);

@@ -62,6 +62,7 @@ export class MiniSoloDieci extends Phaser.Scene {
     this.sPose = null; this.sAnim = null;
     this.queue = []; this.seg = null; this.segT = 0; this.checks = 0; this.check = null;
     this.scattoDone = false; this.scattoAt = rndi(C.scatto.controlli[0], C.scatto.controlli[1]);
+    this.fakes = 0; this.longs = 0; this.lastFake = false;
     this.sNod = 0; this.sShake = 0; this.sTalkMs = 0;
     // Ludo
     this.lState = 'hang'; this.lT = 0; this.lMs = 900; this.lReps = 0; this.lFace = null; this.lFaceMs = 0;
@@ -207,7 +208,7 @@ export class MiniSoloDieci extends Phaser.Scene {
     g.add(txt(this, W / 2, H / 2 - 38, 'SERGIO FA ' + C.serie + ' RIPETIZIONI:\nTU FANNE IL MENO\nPOSSIBILE', 8, '#ffffff'));
     const rules = this.add.container(0, 0).setAlpha(0);
     rules.add(txt(this, W / 2, H / 2 + 6, 'TIENI PREMUTO = FLESSIONE', 7, '#bfe3f0'));
-    rules.add(txt(this, W / 2, H / 2 + 34, 'QUANDO SI GIRA DEVI\nESSERE IN MOVIMENTO', 7, '#bfe3f0'));
+    rules.add(txt(this, W / 2, H / 2 + 34, 'QUANDO SI GIRA DEVI ESSERE\nIN MOVIMENTO FINCHE\' TI GUARDA', 7, '#bfe3f0'));
     rules.add(txt(this, W / 2, H / 2 + 72, 'BARRA DOMS PIENA O\nBECCATO 3 VOLTE = PERSO', 7, '#ff9ecb'));
     const go = txt(this, W / 2, H / 2 + 118, 'TOCCA PER PARTIRE', 7, '#f08a24').setAlpha(0);
     rules.add(go);
@@ -333,8 +334,21 @@ export class MiniSoloDieci extends Phaser.Scene {
     // una volta per partita: girata di scatto (stesso segnale, ma molto più rapido)
     const sc = !this.scattoDone && this.checks >= this.scattoAt ? C.scatto : null;
     if (sc) this.scattoDone = true;
+    // FINTA: stesso inizio del segnale (rallenta e oscilla) ma la testa non gira; mai due di fila, mai con lo scatto
+    if (!sc && f.fake && !this.lastFake && this.fakes < C.fakeMax && Math.random() < f.fake) {
+      this.fakes++; this.lastFake = true;
+      q.push({ type: 'slow', ms: f.slow }, { type: 'sway', ms: f.sway }, { type: 'fake', ms: 260 });
+      this.queue = q.filter(s => s.ms > 0);
+      this.nextSeg();
+      return;
+    }
+    this.lastFake = false;
+    // GIRATA LUNGA: guarda per 2-3 flessioni (mai con lo scatto). Se il caso non ne ha fatte abbastanza, arrivano verso la fine.
+    const left = C.serie - this.sCount;
+    const long = !sc && f.long && this.longs < C.longMax && (Math.random() < f.long || (this.longs < C.longMin && left <= (C.longMin - this.longs) * 4));
+    if (long) this.longs++;
     q.push({ type: 'slow', ms: sc ? sc.slow : f.slow }, { type: 'sway', ms: sc ? sc.sway : f.sway }, { type: 'turn', ms: sc ? sc.turn : f.turn },
-           { type: 'look', ms: f.look }, { type: 'back', ms: f.back });
+           { type: 'look', ms: long ? rnd(C.lookLong[0], C.lookLong[1]) : f.look, long }, { type: 'back', ms: f.back });
     this.queue = q.filter(s => s.ms > 0);
     this.nextSeg();
   }
@@ -342,18 +356,28 @@ export class MiniSoloDieci extends Phaser.Scene {
   nextSeg() {
     if (!this.queue.length) { this.nextCycle(); return; }
     this.seg = this.queue.shift(); this.segT = 0;
-    if (this.seg.type === 'look') this.check = { resolved: false };
+    if (this.seg.type === 'look') {
+      this.check = { resolved: false, long: !!this.seg.long, ok: false, idle: 0 };
+      if (this.seg.long) this.time.delayedCall(450, () => { if (this.phase === 'play' && this.seg?.type === 'look') { this.say('sergio', C.longLine, 900); this.sTalkUntil = this.t + 900; } });
+    }
   }
 
   updateSergio(dt) {
     this.segT += dt;
     const s = this.seg;
     if (s.type === 'look' && !this.check.resolved) {
-      if (this.moving()) this.okCheck();
-      else if (this.segT >= C.graceMs) this.caught();
+      if (!this.check.long) {
+        if (this.moving()) this.okCheck();
+        else if (this.segT >= C.graceMs) this.caught();
+      } else {
+        // girata lunga: deve restare in movimento finché Sergio guarda (piccola tolleranza tra due flessioni)
+        if (this.moving()) { this.check.ok = true; this.check.idle = 0; }
+        else { this.check.idle += dt; if (this.check.idle >= C.graceMs) this.caught(); }
+      }
       if (this.phase !== 'play') return;
     }
     while (this.seg && this.segT >= this.seg.ms) {
+      if (this.seg.type === 'look' && this.check && !this.check.resolved) { this.okCheck(); if (this.phase !== 'play') return; }   // girata lunga superata
       this.segT -= this.seg.ms;
       if (this.seg.type === 'rep' || this.seg.type === 'slow') this.sergioRep();   // Sergio risale: conta ad alta voce
       this.nextSeg();
@@ -363,7 +387,7 @@ export class MiniSoloDieci extends Phaser.Scene {
 
   // ms che mancano all'inizio del prossimo segnale (ripetizione lenta)
   msToSignal() {
-    if (!['rep', 'hold'].includes(this.seg.type)) return -1;
+    if (!['rep', 'hold', 'fake'].includes(this.seg.type)) return -1;
     let ms = this.seg.ms - this.segT;
     for (const q of this.queue) { if (q.type === 'slow') break; ms += q.ms; }
     return ms;
@@ -375,6 +399,7 @@ export class MiniSoloDieci extends Phaser.Scene {
     let d = 0, sway = 0, head = 'away';
     if (s.type === 'rep' || s.type === 'slow') d = Math.sin(Math.PI * (s.type === 'slow' ? ease(k) : k));
     if (s.type === 'sway') sway = Math.sin(k * Math.PI * 2);
+    if (s.type === 'fake') sway = -Math.sin(k * Math.PI) * 0.4;   // finta: si riassesta e riparte, la testa resta al muro
     if (s.type === 'turn') { head = 'mid'; sway = Math.sin(k * Math.PI) * 0.25; }
     if (s.type === 'look') head = 'look';
     if (s.type === 'back') head = k < 0.6 ? 'mid' : 'away';
@@ -525,8 +550,9 @@ export class MiniSoloDieci extends Phaser.Scene {
     // Sergio continua a fare ripetizioni: il prossimo controllo arriva solo dopo la battuta (+ un margine)
     const need = 5200 - this.msToSignal();
     if (need > 0) {
-      const f = this.fase(), extra = Math.ceil(need / f.repMs), at = this.queue.findIndex(q => q.type === 'slow');
-      for (let i = 0; i < extra; i++) this.queue.splice(Math.max(0, at), 0, { type: 'rep', ms: f.repMs });
+      // dal 04/12 Sergio tiene la verticale (non conta ripetizioni), così il patto non "mangia" la serie
+      const at = this.queue.findIndex(q => q.type === 'slow');
+      this.queue.splice(Math.max(0, at), 0, { type: 'hold', ms: need });
     }
     const steps = [
       [0, () => { this.lFace = 'ludo_giu'; this.lFaceMs = 9999; }],                     // 1-2: si ferma e guarda Aurelio

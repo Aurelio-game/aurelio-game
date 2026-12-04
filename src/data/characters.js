@@ -90,6 +90,16 @@ export const MONTAGNA = {
   gateGapEnd: 98,
   gateMinDist: 210,      // distanza minima (px) tra una porta e la successiva
   skierFast: 1.3,       // velocità degli sciatori rispetto alla pista: tutti uguali, in linea retta (dal 03/12)
+  // 04/12: pista più veloce e più piena (era troppo facile)
+  speedStart: 185,       // velocità della pista all'inizio (px/s; era 150)
+  speedGain: 5,          // quanto accelera ogni secondo (era 4): alla fine ~285
+  moveSpeed: 290,        // velocità laterale di Aurelio (era 240, per stare dietro alla pista più veloce)
+  spawnStart: 850,       // ogni quanto compare qualcosa all'inizio (ms; era 1000)
+  spawnMin: 480,         // ...e alla fine (era 600)
+  pairStart: 0.35,       // probabilità di 2 sciatori insieme all'inizio (era 0.25)...
+  pairEnd: 0.7,          // ...e alla fine (era 0.55)
+  singleChance: 0.3,     // probabilità che al posto di uno sciatore compaia un PALO SINGOLO (non è una porta)
+  singleMinDist: 90,     // distanza minima (px) tra un palo singolo e una porta (sopra o sotto)
   gatePoints: 20,        // punti per ogni porta (si sommano al premio se vince)
   gatesForBoost: 3,      // porte di fila per il vin brulé
   boostMs: 2500,         // durata vin brulé (invincibile)
@@ -285,20 +295,29 @@ export const CHEERS = {
 export const SOLODIECI = {
   // 29/11: Sergio fa la SUA serie e conta ad alta voce le sue ripetizioni, convinto che Aurelio lo segua.
   // Aurelio deve farne il meno possibile: quando Sergio si gira deve essere in movimento, sennò è beccato.
-  serie: 14,              // ripetizioni di Sergio (la serie finisce al primo controllo dopo la 14ª)
+  serie: 16,              // ripetizioni di Sergio (la serie finisce al primo controllo dopo la 16ª; era 14, +2 girate dal 04/12)
   maxBeccato: 3,          // alla terza volta che Sergio lo becca fermo: perso
-  domsMax: 13,            // flessioni reali che riempiono la barra "DOMS" (= sconfitta). Con la serie da 14: il minimo è ~7
+  domsMax: 15,            // flessioni reali che riempiono la barra "DOMS" (= sconfitta). 04/12: era 13; con finte e girate lunghe il bot perfetto ne fa 11-13
   repMs: 800,             // durata di una flessione di Aurelio (discesa + risalita)
   bottomAt: 0.45,         // a che punto della flessione Aurelio tocca giù (lì la flessione conta come fatta)
   graceMs: 120,           // tolleranza: Sergio "vede" ancora per tanto dopo essersi girato
   // Ritmo di Sergio, per fase (i controlli contano dall'inizio della partita, anche dopo un azzeramento)
   //   rep = handstand push-up normale; slow = l'ultimo, rallentato (inizio del segnale);
   //   sway = oscillazione in verticale; turn = la testa ruota; look = guarda Aurelio; back = torna a guardare il muro
+  //   fake = probabilità di una FINTA (04/12): rallenta e oscilla come prima di girarsi, ma la testa NON ruota e riparte.
+  //          Il segnale vero è solo la testa che ruota. Chi parte all'oscillazione spreca una flessione.
+  //   long = probabilità di una GIRATA LUNGA (04/12): Sergio resta a guardare (lookLong ms) e Aurelio deve
+  //          continuare a fare flessioni finché non si rigira (se si ferma mentre lo guarda = beccato).
   fasi: [
-    { daControllo: 0, reps: [1, 1], repMs: 750, slow: 950,  sway: 300, turn: 250, look: 500, back: 200, hold: 0, double: 0, pausa: [0, 0] },
-    { daControllo: 2, reps: [0, 1], repMs: 720, slow: 900,  sway: 280, turn: 240, look: 480, back: 200, hold: 0.3, double: 0.25, pausa: [0, 200] },
-    { daControllo: 5, reps: [0, 1], repMs: 700, slow: 850,  sway: 260, turn: 220, look: 450, back: 180, hold: 0.25, double: 0, pausa: [0, 450] }
+    { daControllo: 0, reps: [1, 1], repMs: 750, slow: 950,  sway: 300, turn: 250, look: 500, back: 200, hold: 0, double: 0, pausa: [0, 0], fake: 0, long: 0 },
+    { daControllo: 2, reps: [0, 1], repMs: 720, slow: 900,  sway: 280, turn: 240, look: 480, back: 200, hold: 0.3, double: 0.25, pausa: [0, 200], fake: 0.35, long: 0.3 },
+    { daControllo: 5, reps: [0, 1], repMs: 700, slow: 850,  sway: 260, turn: 220, look: 450, back: 180, hold: 0.25, double: 0, pausa: [0, 450], fake: 0.4, long: 0.35 }
   ],
+  lookLong: [1400, 2100],  // durata di una girata lunga (= 2-3 flessioni da fare mentre guarda)
+  longMax: 2,              // girate lunghe al massimo per partita
+  fakeMax: 4,              // finte al massimo per partita
+  longMin: 2,              // girate lunghe almeno per partita (se il caso non le ha fatte, arrivano verso la fine)
+  longLine: '...',         // Sergio mentre guarda a lungo (provvisoria)
   holdMs: [500, 900],     // breve tenuta in verticale (fase 2 e 3)
   // una volta per partita Sergio si gira di scatto: segnale molto più corto (controllo scelto a caso tra questi)
   scatto: { controlli: [3, 5], slow: 600, sway: 150, turn: 140 },
@@ -315,7 +334,7 @@ export const SOLODIECI = {
   winLines: ['Visto? Con la musica\nrussa è tutto\npiù facile.'],
   loseDue: 'Ne mancavano\nsolo due.',
   losePoche: 'Dai, ne mancavano\npoche.',
-  voti: [[7, 'DOMS CONTENUTI'], [9, 'DOMS DEVASTANTI'], [99, 'DOMANI NON SI ALZA']],
+  voti: [[10, 'DOMS CONTENUTI'], [13, 'DOMS DEVASTANTI'], [99, 'DOMANI NON SI ALZA']],
   reward: { points: 300, domsMs: 6000 },  // vinto: +300 e DOMS corti nel livello
   domsMs: 15000                           // perso: DOMS lunghi nel livello (cibo e drink rimbalzano, più lento)
 };
