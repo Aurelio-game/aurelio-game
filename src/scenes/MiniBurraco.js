@@ -1,20 +1,28 @@
 // Mini-gioco di Francesco, FASE 2: IL TORNEO DI BURRACO
 // Il mattino dopo il Cheers Francesco sveglia Aurelio: c'è il torneo di burraco.
-// Fruit Ninja al contrario: nel 75% in alto cadono oggetti e con uno SWIPE si tagliano solo quelli
-// dannosi (numeri delle ragazze, mail del lavoro, specchietto della signora). Pinelle, jolly,
-// ticket Free Drink e certificati di malattia vanno lasciati cadere.
-// Nel 25% in basso c'è il tavolo: Aurelio e Francesco contro la ragazza e la signora competitiva.
+// Dal 04/12 (v2.29) il TAVOLO È IL CAMPO DI GIOCO: tutto lo schermo è il tavolo visto dall'alto,
+// in alto la ragazza e la signora (con il mazzo in mezzo), in basso Aurelio e Francesco.
+// Gli oggetti non cadono dal cielo: li LANCIANO i personaggi attraverso il tavolo, così l'occhio
+// che segue il taglio vede per forza chi lancia e chi riceve.
+//   numero      : la ragazza lo fa scivolare verso Francesco        -> TAGLIA
+//   specchietto : la signora lo allunga verso le carte di Aurelio   -> TAGLIA
+//   mail        : arriva dal lato verso il telefono di Aurelio       -> TAGLIA
+//   pinella/jolly: escono dal mazzo e arrivano nelle vostre carte    -> LASCIA ARRIVARE
+//   ticket / certificato: arrivano dal lato verso Aurelio            -> LASCIA ARRIVARE
 import { W, H, txt } from '../util.js';
 import { sfx } from '../sfx.js';
 import { BURRACO as B } from '../data/characters.js';
 
 const TOP = 44;              // sotto l'HUD
-const PLAY_BOTTOM = 360;     // fine dell'area di gioco (75%)
-const SC = 2;                // scala degli oggetti che cadono
+const FELT = { y0: 52, y1: 474 };   // panno verde del tavolo
+const SC = 2;                // scala degli oggetti
+const SCH = 3;               // scala delle teste (più grandi: devono vedersi bene)
 const SEAT = {
-  ragazza:   { x: 72,  y: 382 }, signora:   { x: 198, y: 382 },
-  aurelio:   { x: 72,  y: 463 }, francesco: { x: 198, y: 463 }
+  ragazza:   { x: 58,  y: 84 },  signora:   { x: 212, y: 84 },
+  aurelio:   { x: 72,  y: 442 }, francesco: { x: 198, y: 442 }
 };
+const DECK = { x: 135, y: 82 };     // mazzo, tra le due avversarie
+const THEIR_Y = 128, OUR_Y = 392;   // righe delle carte calate (loro / nostre)
 const USEFUL = { pinella: true, jolly: true, ticket: true, certificato: true };
 const SUITS = ['cuori', 'quadri', 'picche', 'fiori'];
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -37,16 +45,16 @@ export class MiniBurraco extends Phaser.Scene {
     this.blame = { carte: 0, numeri: 0, lavoro: 0 };
     this.objs = []; this.trk = {}; this.trail = []; this.lastWhoosh = 0;
     this.bubbles = {}; this.sigMs = 0; this.winkMs = rnd(4000, 7000); this.wasBehind = false;
-    this.discoT = 0; this.win_ = false; this.myPile = 0; this.theirPile = 0;
+    this.discoT = 0; this.win_ = false; this.myPile = 0; this.theirPile = 0; this.srcBusy = {};
 
     this.makeTex();
     this.drawTable();
     this.drawHud();
     this.trailG = this.add.graphics().setDepth(40);
-    this.disco = this.add.rectangle(W / 2, (TOP + PLAY_BOTTOM) / 2, W, PLAY_BOTTOM - TOP, 0xff00ff, 0)
+    this.disco = this.add.rectangle(W / 2, (TOP + H) / 2, W, H - TOP, 0xff00ff, 0)
       .setDepth(2).setBlendMode(Phaser.BlendModes.ADD);
-    this.freeLbl = txt(this, W / 2, 70, 'FREE DRINK TIME!', 11, '#f4d03f').setDepth(35).setVisible(false);
-    this.callLbl = txt(this, W / 2, 100, 'MALATTIA REVOCATA!', 11, '#ff6b5b').setDepth(35).setVisible(false);
+    this.freeLbl = txt(this, W / 2, 236, 'FREE DRINK TIME!', 11, '#f4d03f').setDepth(35).setVisible(false);
+    this.callLbl = txt(this, W / 2, 270, 'MALATTIA REVOCATA!', 11, '#ff6b5b').setDepth(35).setVisible(false);
 
     // ---- input: swipe (anche con due dita) ----
     this.input.on('pointerdown', p => this.down(p));
@@ -149,62 +157,58 @@ export class MiniBurraco extends Phaser.Scene {
     mk('bu_dorso', 7, 10, (r) => { r(0, 0, 7, 10, OUTL); r(1, 1, 5, 8, '#c0392b'); r(2, 2, 3, 6, '#e05a48'); });
   }
 
-  // ================= TAVOLO (25% in basso) =================
+  // ================= TAVOLO (tutto lo schermo, visto dall'alto) =================
   drawTable() {
-    const g = this.add.graphics().setDepth(5);
-    // sala del circolo
-    g.fillStyle(0x2c2234).fillRect(0, 0, W, PLAY_BOTTOM);
-    for (let y = TOP; y < PLAY_BOTTOM; y += 24) g.fillStyle(0x32283c).fillRect(0, y, W, 12);
-    g.setDepth(0);
-    const t = this.add.graphics().setDepth(5);
-    t.fillStyle(0x4a3226).fillRect(0, PLAY_BOTTOM, W, H - PLAY_BOTTOM);
-    t.fillStyle(0xf4d03f, 0.5).fillRect(0, PLAY_BOTTOM, W, 2);
-    // tavolo verde con bordo di legno
-    t.fillStyle(0x1a1423).fillRoundedRect(14, 396, W - 28, 60, 8);
-    t.fillStyle(0x7a4a2e).fillRoundedRect(15, 397, W - 30, 58, 8);
-    t.fillStyle(0x1f6b3a).fillRoundedRect(20, 401, W - 40, 50, 6);
-    t.fillStyle(0x2a7d46); for (let i = 0; i < 40; i++) t.fillRect(22 + Math.random() * (W - 46), 403 + Math.random() * 46, 2, 1);
-    // mazzo al centro
-    for (let i = 0; i < 3; i++) this.add.image(W / 2 + i, 425 - i, 'bu_dorso').setScale(2).setDepth(6);
-    // personaggi
+    const g = this.add.graphics().setDepth(0);
+    g.fillStyle(0x2c2234).fillRect(0, 0, W, H);                       // pavimento del circolo
+    for (let y = 0; y < H; y += 24) g.fillStyle(0x32283c).fillRect(0, y, W, 12);
+    const t = this.add.graphics().setDepth(1);
+    t.fillStyle(0x1a1423).fillRoundedRect(4, FELT.y0 - 6, W - 8, FELT.y1 - FELT.y0 + 12, 14);
+    t.fillStyle(0x7a4a2e).fillRoundedRect(5, FELT.y0 - 5, W - 10, FELT.y1 - FELT.y0 + 10, 14);
+    t.fillStyle(0x1f6b3a).fillRoundedRect(11, FELT.y0, W - 22, FELT.y1 - FELT.y0, 10);
+    t.fillStyle(0x2a7d46); for (let i = 0; i < 160; i++) t.fillRect(14 + Math.random() * (W - 30), FELT.y0 + 3 + Math.random() * (FELT.y1 - FELT.y0 - 6), 2, 1);
+    t.lineStyle(1, 0x2a7d46, 0.8).strokeRoundedRect(20, FELT.y0 + 8, W - 40, FELT.y1 - FELT.y0 - 16, 8);
+    // mazzo al centro in alto, tra le avversarie
+    this.deck = [0, 1, 2].map(i => this.add.image(DECK.x + i, DECK.y - i, 'bu_dorso').setScale(2.2).setDepth(6));
+    // personaggi (teste viste dall'alto: in alto loro, in basso noi)
     this.heads = {
-      ragazza: this.add.image(SEAT.ragazza.x, SEAT.ragazza.y, 'ragazza').setScale(SC).setDepth(7),
-      signora: this.add.image(SEAT.signora.x, SEAT.signora.y, 'signora').setScale(SC).setDepth(7),
-      aurelio: this.add.image(SEAT.aurelio.x, SEAT.aurelio.y, 'aurelio_testa').setScale(SC).setDepth(8),
-      francesco: this.add.image(SEAT.francesco.x, SEAT.francesco.y, 'francesco').setScale(SC).setDepth(8)
+      ragazza: this.add.image(SEAT.ragazza.x, SEAT.ragazza.y, 'ragazza').setScale(SCH).setDepth(7),
+      signora: this.add.image(SEAT.signora.x, SEAT.signora.y, 'signora').setScale(SCH).setDepth(7),
+      aurelio: this.add.image(SEAT.aurelio.x, SEAT.aurelio.y, 'aurelio_testa').setScale(SCH).setDepth(8),
+      francesco: this.add.image(SEAT.francesco.x, SEAT.francesco.y, 'francesco').setScale(SCH).setDepth(8)
     };
-    this.aurPhone = this.add.image(SEAT.aurelio.x + 18, SEAT.aurelio.y - 2, 'telefono').setScale(SC).setDepth(9).setVisible(false);
-    this.aurDrink = this.add.image(SEAT.aurelio.x + 20, SEAT.aurelio.y + 2, 'spritz').setScale(1.5).setDepth(9).setVisible(false);
-    this.fraPhone = this.add.image(SEAT.francesco.x - 18, SEAT.francesco.y - 2, 'telefono').setScale(SC).setDepth(9).setVisible(false);
-    this.pileG = this.add.container(0, 0).setDepth(6);
+    this.aurPhone = this.add.image(SEAT.aurelio.x + 30, SEAT.aurelio.y - 6, 'telefono').setScale(SC).setDepth(9).setVisible(false);
+    this.aurDrink = this.add.image(SEAT.aurelio.x + 32, SEAT.aurelio.y + 2, 'spritz').setScale(1.5).setDepth(9).setVisible(false);
+    this.fraPhone = this.add.image(SEAT.francesco.x - 30, SEAT.francesco.y - 6, 'telefono').setScale(SC).setDepth(9).setVisible(false);
+    this.pileG = this.add.container(0, 0).setDepth(5);
   }
 
-  // carta che si aggiunge a una pila sul tavolo (nostra in basso, loro in alto)
+  // carta calata sul tavolo (nostra in basso, loro in alto)
   addPile(ours) {
     const n = ours ? this.myPile++ : this.theirPile++;
-    const i = n % 12;
-    const x = (ours ? 40 : 150) + i * 7, y = ours ? 438 : 412;
-    const c = this.add.image(x, y - 30, 'bu_dorso').setScale(1.6).setAngle(rnd(-8, 8)).setAlpha(0);
+    const i = n % 24;
+    const x = 34 + i * 8.6, y = (ours ? OUR_Y : THEIR_Y) + rnd(-2, 2);
+    const c = this.add.image(x, y + (ours ? 20 : -20), 'bu_dorso').setScale(1.6).setAngle(rnd(-8, 8)).setAlpha(0);
     this.pileG.add(c);
     this.tweens.add({ targets: c, y, alpha: 1, duration: 200, ease: 'Quad.out' });
-    if (this.pileG.length > 30) this.pileG.first.destroy();
+    if (this.pileG.length > 40) this.pileG.first.destroy();
   }
 
   // ================= HUD =================
   drawHud() {
     this.add.rectangle(W / 2, TOP / 2, W, TOP, 0x1a1423, 1).setDepth(30);
-    txt(this, 8, 10, 'NOI', 6, '#bfe3f0').setOrigin(0, 0.5).setDepth(31);
-    txt(this, W - 8, 10, 'LORO', 6, '#ff9ecb').setOrigin(1, 0.5).setDepth(31);
+    txt(this, 8, 10, 'NOI', 7, '#bfe3f0').setOrigin(0, 0.5).setDepth(31);
+    txt(this, W - 8, 10, 'LORO', 7, '#ff9ecb').setOrigin(1, 0.5).setDepth(31);
     this.usTxt = txt(this, 34, 10, '0', 8, '#ffffff').setDepth(31).setOrigin(0, 0.5);
     this.themTxt = txt(this, W - 40, 10, '0', 8, '#ffffff').setOrigin(1, 0.5).setDepth(31);
     txt(this, W / 2, 10, 'BURRACO', 7, '#f4d03f').setDepth(31);
     this.timeG = this.add.graphics().setDepth(31);
     // free drink: icona + totale + 3 tacche verso il bonus
     this.add.image(16, 32, 'bu_ticket').setDepth(31);
-    this.ticketTxt = txt(this, 28, 32, 'x0', 6, '#f4d03f').setOrigin(0, 0.5).setDepth(31);
+    this.ticketTxt = txt(this, 28, 32, 'x0', 7, '#f4d03f').setOrigin(0, 0.5).setDepth(31);
     this.stepG = this.add.graphics().setDepth(31);
     // distrazione di Francesco: 3 telefonini
-    txt(this, W - 62, 32, 'FRA', 6, '#c8b49a').setDepth(31);
+    txt(this, W - 64, 32, 'FRA', 7, '#c8b49a').setDepth(31);
     this.distrIcons = [0, 1, 2].map(i => this.add.image(W - 40 + i * 13, 32, 'telefono').setDepth(31));
     this.refreshHud();
   }
@@ -268,8 +272,8 @@ export class MiniBurraco extends Phaser.Scene {
       g.add(im); g.add(txt(this, 66, y, label, 8, '#ffffff', 0).setStroke('#1a1423', 2).setOrigin(0, 0.5));
     };
     g.add(txt(this, W / 2, 122, 'TAGLIA CON UNO SWIPE', 8, '#ff6b5b').setStroke('#1a1423', 2));
-    [['bu_numero', 'NUMERI'], ['bu_mail', 'MAIL DI LAVORO'], ['bu_specchietto', 'SPECCHIETTO SIGNORA']].forEach(([k, l], i) => row(k, l, 144 + i * 22));
-    g.add(txt(this, W / 2, 218, 'LASCIA CADERE', 8, '#8bd650').setStroke('#1a1423', 2));
+    [['bu_numero', 'NUMERI DELLA RAGAZZA'], ['bu_mail', 'MAIL DI LAVORO'], ['bu_specchietto', 'SPECCHIETTO SIGNORA']].forEach(([k, l], i) => row(k, l, 144 + i * 22));
+    g.add(txt(this, W / 2, 218, 'LASCIALI ARRIVARE', 8, '#8bd650').setStroke('#1a1423', 2));
     [['bu_pinella_cuori', 'PINELLE +20'], ['bu_jolly', 'JOLLY +50'], ['bu_ticket', 'FREE DRINK'], ['bu_certificato', 'CERTIFICATO MALATTIA']].forEach(([k, l], i) => row(k, l, 240 + i * 22));
     g.add(txt(this, W / 2, 334, '3 TICKET = FREE DRINK\n5 CARTE DI FILA = BURRACO!', 7, '#bfe3f0').setStroke('#1a1423', 2));
     g.add(txt(this, W / 2, 362, 'BATTI LE AVVERSARIE', 8, '#ff9ecb').setStroke('#1a1423', 2));
@@ -310,7 +314,7 @@ export class MiniBurraco extends Phaser.Scene {
     if (speed < 0.12) return;                                 // dito quasi fermo: non taglia
     if (speed > 0.5 && this.time.now - this.lastWhoosh > 220) { this.lastWhoosh = this.time.now; sfx.swish(); }
     for (const o of this.objs) {
-      if (o.dead || o.y > PLAY_BOTTOM) continue;
+      if (o.dead) continue;
       if (segDist(o.x, o.y, last.x, last.y, p.x, p.y) <= o.r) this.cutObj(o, Math.atan2(dy, dx));
     }
   }
@@ -326,44 +330,75 @@ export class MiniBurraco extends Phaser.Scene {
     return e[0][0];
   }
 
-  freeX(avoid = []) {
-    for (let i = 0; i < 8; i++) {
-      const x = rnd(26, W - 26);
-      if (this.objs.every(o => o.dead || o.y > TOP + 70 || Math.abs(o.x - x) > 36) && avoid.every(a => Math.abs(a - x) > 40)) return x;
+  // da dove parte e dove arriva ogni oggetto (sempre da un personaggio o verso un personaggio)
+  route(kind) {
+    const A = SEAT.aurelio, F = SEAT.francesco, side = Math.random() < 0.5;
+    switch (kind) {
+      case 'numero':      return { src: 'ragazza', s: { x: SEAT.ragazza.x + 16, y: SEAT.ragazza.y + 18 }, t: { x: F.x, y: F.y - 16 } };
+      case 'specchietto': return { src: 'signora', s: { x: SEAT.signora.x - 16, y: SEAT.signora.y + 18 }, t: { x: A.x + 18, y: OUR_Y } };
+      case 'pinella': case 'jolly':
+        return { src: 'mazzo', s: { x: DECK.x, y: DECK.y + 10 }, t: { x: rnd(40, W - 40), y: OUR_Y } };
+      default: // mail, ticket, certificato: entrano dal lato e vanno da Aurelio
+        return { src: side ? 'sx' : 'dx', s: { x: side ? -12 : W + 12, y: rnd(150, 250) }, t: { x: A.x + 22, y: A.y - 10 } };
     }
-    return rnd(26, W - 26);
   }
 
   spawn() {
     const ph = this.curPhase();
     if (Math.random() < ph.group) {
-      // fase 2: gruppo di oggetti da tagliare (si prendono con uno swipe solo)
-      // fase 3: un oggetto utile e uno dannoso vicini (ma senza sovrapporsi)
+      // fase 2: due oggetti da tagliare uno dietro l'altro; fase 3: uno utile e uno dannoso insieme
       const mixed = ph.from >= B.phases[2].from;
-      const x1 = Phaser.Math.Clamp(this.freeX(), 30, W - 74), x2 = x1 + rnd(42, 48);
-      this.addObj(this.pickKind(true), x1);
-      this.addObj(mixed ? this.pickKind(false, true) : this.pickKind(true), x2, -30);
-    } else this.addObj(this.pickKind(), this.freeX());
+      this.addObj(this.pickKind(true));
+      this.time.delayedCall(260, () => { if (this.phase === 'play') this.addObj(mixed ? this.pickKind(false, true) : this.pickKind(true)); });
+    } else this.addObj(this.pickKind());
   }
 
-  addObj(kind, x, y = -18) {
+  addObj(kind) {
+    // la stessa sorgente non lancia due cose troppo ravvicinate
+    let r = this.route(kind);
+    for (let i = 0; i < 4 && this.playT - (this.srcBusy[r.src] ?? -9999) < 420; i++) { kind = this.pickKind(); r = this.route(kind); }
+    this.srcBusy[r.src] = this.playT;
     const tex = kind === 'pinella' ? 'bu_pinella_' + pick(SUITS) : 'bu_' + kind;
-    const im = this.add.image(x, y, tex).setScale(SC).setDepth(10);
+    const im = this.add.image(r.s.x, r.s.y, tex).setScale(SC * 0.6).setDepth(10);
     const paper = kind === 'numero' || kind === 'mail' || kind === 'ticket';
-    const o = { im, kind, tex, x, y, k: rnd(0.92, 1.08), r: Math.max(im.width, im.height) * SC * 0.42 + 4,
-      seed: Math.random() * 1000, paper, x0: x, dead: false };
+    // traiettoria curva (Bezier) dalla sorgente al bersaglio
+    const dx = r.t.x - r.s.x, dy = r.t.y - r.s.y, len = Math.hypot(dx, dy);
+    const bend = rnd(-0.22, 0.22) * len;
+    const c = { x: (r.s.x + r.t.x) / 2 - dy / len * bend, y: (r.s.y + r.t.y) / 2 + dx / len * bend };
+    const o = { im, kind, tex, x: r.s.x, y: r.s.y, s: r.s, t: r.t, c, len: len * 1.04, u: 0, k: rnd(0.92, 1.08),
+      r: Math.max(im.width, im.height) * SC * 0.42 + 4, seed: Math.random() * 1000, paper, dead: false, src: r.src };
     im.setAngle(rnd(-10, 10));
+    this.tweens.add({ targets: im, scale: SC, duration: 220, ease: 'Back.out' });
     this.objs.push(o);
+    this.launchFx(o);
+  }
+
+  // il personaggio "lancia": piccola animazione da dove parte l'oggetto
+  launchFx(o) {
+    const h = this.heads;
+    if (o.src === 'ragazza') {
+      h.ragazza.setTexture('ragazza_occhiolino'); this.winkMs = 450;
+      this.tweens.add({ targets: h.ragazza, y: SEAT.ragazza.y + 6, duration: 110, yoyo: true });
+    } else if (o.src === 'signora') {
+      this.sigFace('signora_ghigno', 700);
+      this.tweens.add({ targets: h.signora, x: SEAT.signora.x - 6, y: SEAT.signora.y + 8, duration: 160, yoyo: true });
+    } else if (o.src === 'mazzo') {
+      this.tweens.add({ targets: this.deck[2], y: DECK.y - 8, duration: 90, yoyo: true });
+    }
   }
 
   updateObjs(dt) {
     const v = this.speedNow();
     for (const o of this.objs) {
       if (o.dead) continue;
-      o.y += v * o.k * dt / 1000;
-      if (o.paper) { o.x = o.x0 + Math.sin((this.playT + o.seed) / 380) * 6; o.im.setAngle(Math.sin((this.playT + o.seed) / 300) * 14); }
+      o.u = Math.min(1, o.u + v * o.k * dt / 1000 / o.len);
+      const u = o.u, a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, cc = u * u;
+      o.x = a * o.s.x + b * o.c.x + cc * o.t.x;
+      o.y = a * o.s.y + b * o.c.y + cc * o.t.y;
+      if (o.paper) { o.x += Math.sin((this.playT + o.seed) / 380) * 4; o.im.setAngle(Math.sin((this.playT + o.seed) / 300) * 14); }
+      else o.im.angle += dt * 0.08;   // le carte ruotano piano mentre scivolano sul tavolo
       o.im.setPosition(o.x, o.y);
-      if (o.y >= PLAY_BOTTOM - 10) this.land(o);
+      if (o.u >= 1) this.land(o);
     }
     this.objs = this.objs.filter(o => !o.dead);
   }
@@ -376,8 +411,9 @@ export class MiniBurraco extends Phaser.Scene {
     switch (o.kind) {
       case 'pinella': case 'jolly': {
         const pts = o.kind === 'jolly' ? B.jollyPts : B.pinellaPts;
-        this.addUs(pts, o.x, PLAY_BOTTOM - 24);
-        fly(60 + Math.random() * 60, 438, () => this.addPile(true));
+        this.addUs(pts, o.x, o.y - 20);
+        fly(o.x, OUR_Y, () => this.addPile(true));
+        this.tweens.add({ targets: this.heads.francesco, y: SEAT.francesco.y - 6, duration: 100, yoyo: true });
         if (o.kind === 'jolly') sfx.coin(); else sfx.pick();
         this.comboUp();
         break;
@@ -385,7 +421,7 @@ export class MiniBurraco extends Phaser.Scene {
       case 'ticket':
         this.tickets++; this.ticketStep++;
         sfx.coin(); fly(16, 32);
-        this.float(o.x, PLAY_BOTTOM - 24, 'FREE DRINK!', '#f4d03f');
+        this.float(o.x, o.y - 24, 'FREE DRINK!', '#f4d03f');
         if (this.ticketStep >= B.freeEvery) { this.ticketStep = 0; this.startFree(); }
         break;
       case 'certificato':
@@ -398,19 +434,20 @@ export class MiniBurraco extends Phaser.Scene {
         if (this.awayMs <= 0) {
           this.distr++; this.fraPhoneMs = 1400; sfx.ring();
           if (this.distr >= B.distrMax) this.goAway();
-          else this.float(SEAT.francesco.x, PLAY_BOTTOM - 20, 'FRANCESCO SI DISTRAE', '#ff9ecb');
+          else this.float(SEAT.francesco.x - 30, SEAT.francesco.y - 40, 'FRANCESCO SI DISTRAE', '#ff9ecb');
         }
         break;
       case 'mail':
         this.error();
         this.opp(B.oppMail, 'lavoro', o.x);
         fly(SEAT.aurelio.x, SEAT.aurelio.y);
-        this.float(SEAT.aurelio.x + 20, PLAY_BOTTOM - 20, 'MAIL DI LAVORO...', '#bfe3f0');
+        this.float(SEAT.aurelio.x + 30, SEAT.aurelio.y - 40, 'MAIL DI LAVORO...', '#bfe3f0');
         break;
       case 'specchietto':
         this.error();
         this.opp(B.oppSpecchietto, 'carte', o.x);
-        fly(SEAT.signora.x, SEAT.signora.y);
+        // ha sbirciato le carte: lo specchietto torna da lei
+        this.tweens.add({ targets: im, x: SEAT.signora.x - 10, y: SEAT.signora.y + 14, angle: 360, duration: 500, ease: 'Quad.inOut', onComplete: () => im.destroy() });
         this.sigFace('signora_ghigno', 1600); this.say('signora', B.mirrorSeenLine, 1400);
         break;
     }
@@ -458,7 +495,7 @@ export class MiniBurraco extends Phaser.Scene {
 
   opp(p, cause, x) {
     this.them += p; this.blame[cause] += p;
-    if (x !== undefined) this.float(x, PLAY_BOTTOM - 8, 'LORO +' + p, '#ff9ecb', 6);
+    if (x !== undefined) this.float(W / 2 + 40, THEIR_Y + 16, 'LORO +' + p, '#ff9ecb', 7);
     this.addPile(false);
     if (this.sigMs <= 0) this.sigFace('signora_ghigno', 900);   // soddisfatta quando sbagli
   }
@@ -519,12 +556,13 @@ export class MiniBurraco extends Phaser.Scene {
     this.say('francesco', B.awayLine, 1200);
     this.float(W / 2, 250, 'FRANCESCO VA\nA RIMORCHIARE!', '#ff9ecb', 9);
     this.heads.ragazza.setTexture('ragazza_occhiolino'); this.winkMs = 1200;
-    this.time.delayedCall(500, () => this.tweens.add({ targets: f, x: W + 30, duration: 500, ease: 'Quad.in' }));
+    // attraversa il tavolo e va a sedersi vicino alla ragazza (si vede benissimo)
+    this.time.delayedCall(400, () => this.tweens.add({ targets: f, x: SEAT.ragazza.x + 36, y: SEAT.ragazza.y + 6, duration: 700, ease: 'Sine.inOut' }));
   }
 
   comeBack() {
     const f = this.heads.francesco;
-    this.tweens.add({ targets: f, x: SEAT.francesco.x, duration: 400, ease: 'Quad.out', onComplete: () => {
+    this.tweens.add({ targets: f, x: SEAT.francesco.x, y: SEAT.francesco.y, duration: 600, ease: 'Sine.inOut', onComplete: () => {
       if (this.phase === 'play' && this.comboPending) this.burraco();
     } });
   }
@@ -611,15 +649,18 @@ export class MiniBurraco extends Phaser.Scene {
   // ================= DIALOGHI E SCRITTE =================
   say(who, line, ms) {
     this.bubbles[who]?.destroy();
-    const t = txt(this, 0, 0, line, 6, who === 'signora' ? '#ff9ecb' : who === 'aurelio' ? '#bfe3f0' : '#ffffff').setDepth(45).setOrigin(0.5, 1);
+    const t = txt(this, 0, 0, line, 7, who === 'signora' ? '#ff9ecb' : who === 'aurelio' ? '#bfe3f0' : '#ffffff').setDepth(45).setOrigin(0.5, 1);
     this.bubbles[who] = t; this.placeBubble(who, t);
     this.time.delayedCall(ms, () => { if (this.bubbles[who] === t) { t.destroy(); delete this.bubbles[who]; } });
   }
 
   placeBubble(who, t) {
     const h = this.heads[who];
-    const y = who === 'aurelio' || who === 'francesco' ? 446 : 362;
-    t.setPosition(Phaser.Math.Clamp(h.x, t.width / 2 + 4, W - t.width / 2 - 4), y);
+    // sopra la testa (noi, in basso) o sotto la testa (loro, in alto): sempre attaccato a chi parla
+    const top = h.y < H / 2;
+    t.setOrigin(0.5, top ? 0 : 1);
+    t.setPosition(Phaser.Math.Clamp(h.x, t.width / 2 + 4, W - t.width / 2 - 4), top ? h.y + 28 : h.y - 28);
+    t.setStroke('#1a1423', 3);
   }
 
   float(x, y, s, col, size = 7) {
@@ -634,7 +675,8 @@ export class MiniBurraco extends Phaser.Scene {
     this.objs = [];
     this.freeMs = 0; this.callMs = 0; this.disco.setFillStyle(0xff00ff, 0); this.freeLbl.setVisible(false);
     this.aurPhone.setVisible(false); this.aurDrink.setVisible(false); this.fraPhone.setVisible(false);
-    this.heads.francesco.setX(SEAT.francesco.x);
+    this.tweens.killTweensOf(this.heads.francesco);
+    this.heads.francesco.setPosition(SEAT.francesco.x, SEAT.francesco.y);
     this.refreshHud();
     this.win_ = Math.floor(this.us) >= Math.floor(this.them);
     const fin = txt(this, W / 2, 190, 'FINE PARTITA!', 12, '#f4d03f').setDepth(46);
@@ -674,7 +716,7 @@ export class MiniBurraco extends Phaser.Scene {
       this.time.delayedCall(320, () => { this.shakeHead('aurelio', 800); this.say('francesco', L.fra, 2200); });
     } else if (cause === 'numeri') {
       // Francesco chiede il numero alla ragazza avversaria, la signora festeggia
-      this.tweens.add({ targets: this.heads.francesco, x: SEAT.ragazza.x + 38, y: SEAT.ragazza.y + 22, duration: 500 });
+      this.tweens.add({ targets: this.heads.francesco, x: SEAT.ragazza.x + 46, y: SEAT.ragazza.y + 8, duration: 700 });
       this.heads.ragazza.setTexture('ragazza_occhiolino');
       this.time.delayedCall(520, () => this.say('francesco', L.fra, 2200));
     } else {
@@ -697,7 +739,7 @@ export class MiniBurraco extends Phaser.Scene {
     if (win) g.add(txt(this, W / 2, H / 2 + 22, '+' + 300 + ' PUNTI', 9, '#ffffff'));
     else g.add(txt(this, W / 2, H / 2 + 22, this.standalone ? 'LA SIGNORA HA VINTO' : 'ESCI SBRONZO:\nTUTTO ONDEGGIA', 7, '#c8b49a'));
     const n = Math.min(this.tickets, B.maxBirre);
-    g.add(txt(this, W / 2, H / 2 + 56, this.tickets ? 'FREE DRINK SALVATI: ' + this.tickets + (this.standalone ? '' : '\n= ' + n + ' BIRRE IN ARRIVO') : 'NESSUN FREE DRINK...', 6, '#f4d03f'));
+    g.add(txt(this, W / 2, H / 2 + 56, this.tickets ? 'FREE DRINK SALVATI: ' + this.tickets + (this.standalone ? '' : '\n= ' + n + ' BIRRE IN ARRIVO') : 'NESSUN FREE DRINK...', 7, '#f4d03f'));
     const go = txt(this, W / 2, H / 2 + 100, 'TOCCA PER CONTINUARE', 7, '#f08a24'); g.add(go);
     this.tweens.add({ targets: go, alpha: 0.3, duration: 450, yoyo: true, repeat: -1 });
     g.setAlpha(0).setY(30);
