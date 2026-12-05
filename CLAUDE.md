@@ -7,7 +7,7 @@
 Un gioco per browser, installabile come **Progressive Web App**, da regalare ad Aurelio tramite un **QR code**.
 - Il QR apre l'URL del gioco → Aurelio lo installa sulla schermata Home (iPhone o Android).
 - Dopo il primo caricamento funziona **offline**, a schermo intero.
-- **Scadenza: weekend del 5-6 dicembre 2026.** Viene prima un gioco piccolo, divertente e senza bug che uno grande.
+- **Scadenza: 12 dicembre 2026** (slittata dal 5-6 dicembre, deciso da Sergio il 05/12). Viene prima un gioco piccolo, divertente e senza bug che uno grande.
 
 ## 2. Concept
 - **Protagonista:** Aurelio, di Siviglia (Andalusia), trasferito in Italia. Missione: *sopravvivere all'Italia*.
@@ -99,7 +99,7 @@ Un gioco per browser, installabile come **Progressive Web App**, da regalare ad 
 3. **Mar 1 – Mer 2:** mini-giochi Francesco, Antonio, Sergio; booster e racchetta; Maggipinto.
 4. **Gio 3:** sprite definitivi, audio, finale.
 5. **Ven 4:** test su iPhone/Android, bilanciamento, QR definitivo.
-6. **Sab 5 – Dom 6:** regalo 🎁
+6. ~~Sab 5 – Dom 6~~ → **entro sab 12:** easter egg "Operazione Uniqlo", poi regalo 🎁
 
 ## 11. Stato
 - 27/11: concept e mini-giochi definiti.
@@ -150,6 +150,8 @@ Un gioco per browser, installabile come **Progressive Web App**, da regalare ad 
 
 - 04/12 pom.: **v2.29 — burraco rifatto (proposta A scelta da Sergio).** Problema: chi taglia guarda solo gli oggetti e non vede il tavolo. Ora il tavolo occupa tutto lo schermo e gli oggetti partono dai personaggi o arrivano a loro (vedi sezione 4), così le reazioni sono dove guarda l'occhio. Regole, punti, power-up e scene finali invariati; scritte dell'HUD e fumetti portati a 7 px. Verificato con bot (2 partite per tipo): fermo e "taglia tutto" perdono, distratto 1 su 2, medio e bravo vincono sempre (in linea con prima); regression test Francesco 3/3 OK, nessun errore; schermate controllate. Link di prova: ?mini=burraco. Prossimo passo: prova sul telefono di Sergio, poi QR.
 
+- 05/12 notte: **easter egg "Operazione Uniqlo" in progettazione** (nessun codice ancora, si attende l'ok di Sergio prima di implementare). Decisioni: scadenza spostata al **12/12**; mini-gioco **verticale** (Aurelio e Antonio risalgono dal Duomo a Uniqlo in Cordusio, stesso controllo a trascinamento del livello, Antonio segue Aurelio con ritardo); si attiva dopo il **3° amico battuto** con il corteo che invade viale Lombardia, **una volta per partita**, introduzione saltabile dalla seconda volta; "INTANTO, IN DUOMO..." e Aurelio che esce dalla metro Duomo all'incrocio; **molotov e maranza restano**: ironia doppia (Antonio ha paura dei manifestanti innocui ma resta tranquillo davanti al caos vero); premio in caso di vittoria = **occhiali da sole cool** su Aurelio. Niente "La camisa negra" (copyright, repo pubblico): loop chiptune originale. Piano in 2 prompt: 1) attivazione, corteo, gameplay, ritorno, test; 2) cinematica, finale, audio, gag, Lollo. Da decidere: cosa fanno gli occhiali nel livello e quando si perde.
+
 ## 12. Decisioni prese
 - Gioco verticale, un livello principale con 5 mini-giochi (uno per amico).
 - Mini-gioco di Sergio = **Solo sette** (prima "Solo dieci"; dal 29/11 Sergio conta la sua serie di 14 e Aurelio ne fa il meno possibile, beccato 3 volte = perso; handstand push-up, Sergio conta solo quando guarda; "Vedi che Fra ne ha fatte 10!" all'inizio), con l'effetto DOMS come conseguenza nel livello. "Fra" = Francesco. Ludo complice di Aurelio (patto sul Catan). Fase 2 = **Il saggio** (ritmica, 4 mosse: Scimmione, Spinta (senza arcobaleno), Salto (= salto della foto + arcobaleno sopra la testa), Quadrato), solo se vinci Solo sette; Sergio battuto solo se vinci entrambe.
@@ -173,3 +175,4 @@ Un gioco per browser, installabile come **Progressive Web App**, da regalare ad 
 - Burraco (04/12): il tavolo è tutto lo schermo e gli oggetti li lanciano i personaggi (non cadono più dall'alto).
 - Montagna: sciatori prevedibili, dritti e alla stessa velocità, mai dentro le porte e mai scansamenti.
 - Scritte: mai sotto i 7 px (il carattere pixel a 5-6 px si deforma); nelle leggende meglio righe "icona + nome" a 8 px.
+- **Operazione Uniqlo (05/12):** easter egg verticale dopo il 3° amico (una volta per partita, fuori leggenda, non cambia amici battuti né vite); molotov e maranza restano (ironia doppia); vittoria = occhiali da sole su Aurelio; Lollo non ritrova mai le AirPods.
