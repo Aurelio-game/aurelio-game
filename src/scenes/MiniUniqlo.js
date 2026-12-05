@@ -407,7 +407,7 @@ export class MiniUniqlo extends Phaser.Scene {
     at(1500, () => {
       cut(); this.amb = 'muffled';
       this.shelfScene(C);
-      cam.centerOn(W / 2, 826);   // solo scaffale e flaconi: di Antonio non si vede niente
+      cam.centerOn(W / 2, 842);   // solo scaffale e flaconi: di Antonio non si vede niente
       this.musicOn();
       const [cartier, chanel, prada] = this.bottles;
       const arm = this.arm;
@@ -425,16 +425,16 @@ export class MiniUniqlo extends Phaser.Scene {
     at(5400, () => {
       const chanel = this.bottles[1], arm = this.arm;
       // il flacone si allontana dalla camera verso il naso di Antonio (rimpicciolisce), la mano esce di scena
-      this.tweens.add({ targets: chanel, y: 478, x: W / 2 + 44, scale: 0.42, duration: 1500, ease: 'Sine.inOut' });
+      this.tweens.add({ targets: chanel, y: 452, x: W / 2 + 44, scale: 0.42, duration: 1500, ease: 'Sine.inOut' });
       this.tweens.add({ targets: arm, y: '-=260', alpha: 0, duration: 1000, ease: 'Sine.in' });
       cam.pan(W / 2, 400, 1700, 'Sine.easeInOut');
-      this.time.delayedCall(1600, () => { if (this.phase === 'intro') { this.sparkle(C, 150, 400); this.outBusy = true; } });
+      this.time.delayedCall(1600, () => { if (this.phase === 'intro') this.sparkle(C, 150, 470); });
     });
     // --- 3. Intanto un bidone arriva dritto sulla vetrata ---
     at(9200, () => {
       const wn = this.win;
       const bin = this.add.image(wn.x + wn.w * 0.7, wn.y + wn.h * 0.4, 'ul_bidone').setScale(1).setAlpha(0.95); this.outside?.add(bin);
-      this.tweens.add({ targets: bin, scale: 7, angle: 220, x: wn.x + wn.w * 0.45, duration: 500, ease: 'Quad.in', onComplete: () => {
+      this.tweens.add({ targets: bin, scale: 6, angle: 220, x: wn.x + wn.w * 0.45, duration: 500, ease: 'Quad.in', onComplete: () => {
         cam.shake(200, 0.014); sfx.thud(); sfx.noise(0.15, 400, 0.08, 0, 'lowpass');
         const cx = wn.x + wn.w * 0.45, cy = wn.y + wn.h * 0.4;
         const crack = this.add.graphics(); C.addAt(crack, C.getIndex(this.antIntro));
@@ -447,13 +447,13 @@ export class MiniUniqlo extends Phaser.Scene {
       } });
     });
     // Antonio si gira verso il bidone (di spalle)...
-    at(10200, () => { this.antIntro.setTexture('antonio_retro'); this.phones.setVisible(false); this.sayAt(this.antIntro.x, 300, '!', 700, '#ff6b5b', 10); });
+    at(10200, () => { this.antIntro.setTexture('antonio_retro'); this.phones.setVisible(false); this.sayAt(this.antIntro.x, 380, '!', 700, '#ff6b5b', 10); });
     // ...si rigira verso la camera: "SGRADEVOLE."
     at(11500, () => {
       this.antIntro.setTexture('antonio_fianchi'); this.phones.setVisible(true).setTexture('ul_cuffie1');
-      cam.zoomTo(1.5, 300, 'Quad.easeOut'); cam.pan(W / 2, 380, 300, 'Quad.easeOut');
+      cam.zoomTo(1.5, 300, 'Quad.easeOut'); cam.pan(W / 2, 440, 300, 'Quad.easeOut');
     });
-    at(12000, () => this.sayAt(W / 2, 290, L.sgradevole, 1600, '#ffffff', 8));
+    at(12000, () => this.sayAt(W / 2, 372, L.sgradevole, 1600, '#ffffff', 8));
     // --- 4. Fuori: Antonio scende le scale della Rinascente (di spalle), il poliziotto di fronte, le strade a destra e a sinistra ---
     at(14000, () => {
       cut(); this.amb = 'full';
@@ -511,10 +511,10 @@ export class MiniUniqlo extends Phaser.Scene {
     const g = this.add.graphics(); C.add(g);
     g.fillStyle(0xf2e8d8).fillRect(-40, 0, W + 80, 1000);
     // vetrata alle spalle di Antonio, con le guglie del Duomo e la piazza
-    const wn = this.win = { x: 6, y: 170, w: W - 12, h: 400 };
+    const wn = this.win = { x: 24, y: 196, w: W - 48, h: 270 };
     g.fillStyle(0x1a1423).fillRect(wn.x - 4, wn.y - 4, wn.w + 8, wn.h + 8);
     g.fillStyle(0x8fb4c8).fillRect(wn.x, wn.y, wn.w, wn.h * 0.35);
-    g.fillStyle(0xd8cbb4); for (let x = wn.x; x < wn.x + wn.w; x += 34) g.fillTriangle(x, wn.y + wn.h * 0.42, x + 17, wn.y + 30 + (x % 3) * 12, x + 34, wn.y + wn.h * 0.42);
+    g.fillStyle(0xd8cbb4); for (let x = wn.x; x + 34 <= wn.x + wn.w; x += 34) g.fillTriangle(x, wn.y + wn.h * 0.42, x + 17, wn.y + 30 + (x % 3) * 12, x + 34, wn.y + wn.h * 0.42);
     g.fillStyle(0xc4b59c).fillRect(wn.x, wn.y + wn.h * 0.42, wn.w, wn.h * 0.18);
     g.fillStyle(0x6e6a66).fillRect(wn.x, wn.y + wn.h * 0.6, wn.w, wn.h * 0.4);
     const out = this.add.container(0, 0); C.add(out);
@@ -524,19 +524,25 @@ export class MiniUniqlo extends Phaser.Scene {
     const glass = this.add.graphics(); C.add(glass);
     glass.fillStyle(0xffffff, 0.13).fillRect(wn.x + 10, wn.y, 40, wn.h).fillRect(190, wn.y, 14, wn.h);
     // Antonio in cuffia, grande, beato
-    this.antIntro = this.add.image(W / 2, 470, 'antonio_fianchi').setScale(6); C.add(this.antIntro);
-    this.phones = this.add.image(W / 2, 470, 'ul_cuffie').setScale(6); C.add(this.phones);
+    this.antIntro = this.add.image(W / 2, 486, 'antonio_fianchi').setScale(6); C.add(this.antIntro);
+    this.phones = this.add.image(W / 2, 486, 'ul_cuffie').setScale(6); C.add(this.phones);
+    // il bancone dei profumi davanti ad Antonio: si vede solo da metà busto in su (così non sembra sospeso)
+    const bc = this.add.graphics(); C.add(bc);
+    bc.fillStyle(0x1a1423).fillRect(-40, 536, W + 80, 92);
+    bc.fillStyle(0x6b4a30).fillRect(-40, 540, W + 80, 88);
+    bc.fillStyle(0xd9a520).fillRect(-40, 540, W + 80, 4);
+    bc.fillStyle(0x5a3c26); for (let x = 0; x < W; x += 54) bc.fillRect(x, 552, 2, 70);
     this.tweens.add({ targets: [this.antIntro, this.phones], angle: { from: -3, to: 3 }, duration: 380, yoyo: true, repeat: -1 });
     // il braccio (manica del cardigan) e la mano: entrano dall'alto, si vede solo la mano
-    const arm = this.add.container(W / 2, 470); C.add(arm);
+    const arm = this.add.container(W / 2, 440); C.add(arm);
     arm.add(this.add.rectangle(0, -120, 26, 240, 0xc8a682).setStrokeStyle(3, 0x1a1423));
     arm.add(this.add.image(0, 8, 'ul_mano').setScale(5).setAngle(90));
     this.arm = arm;
     // lo scaffale in primo piano con i flaconi (e le marche)
     const shelfY = 820;
-    g.fillStyle(0xe8dcc8).fillRect(-40, 600, W + 80, 400);
+    g.fillStyle(0xe8dcc8).fillRect(-40, 600, W + 80, 600);
     const sh = this.add.graphics(); C.add(sh);
-    sh.fillStyle(0xa07e5c).fillRect(-40, shelfY, W + 80, 18).fillStyle(0x7a5a3c).fillRect(-40, shelfY + 18, W + 80, 8).fillStyle(0xd8cbb4).fillRect(-40, shelfY + 26, W + 80, 200);
+    sh.fillStyle(0xa07e5c).fillRect(-40, shelfY, W + 80, 18).fillStyle(0x7a5a3c).fillRect(-40, shelfY + 18, W + 80, 8).fillStyle(0xd8cbb4).fillRect(-40, shelfY + 26, W + 80, 400);
     const mk = (x, glassCol, liq, name, capCol) => {
       const b = this.add.container(x, shelfY);
       const bg = this.add.graphics();
@@ -559,7 +565,7 @@ export class MiniUniqlo extends Phaser.Scene {
     this.noteEv?.remove();
     this.noteEv = this.time.addEvent({ delay: 520, loop: true, callback: () => {
       if (!this.mus || !this.antIntro?.active) return;
-      const n = this.add.image(this.antIntro.x + Phaser.Math.Between(-40, 40), 380, 'ul_nota').setScale(2.5); C.add(n);
+      const n = this.add.image(this.antIntro.x + Phaser.Math.Between(-40, 40), 400, 'ul_nota').setScale(2.5); C.add(n);
       this.tweens.add({ targets: n, y: n.y - 60, x: n.x + Phaser.Math.Between(-12, 12), alpha: 0, duration: 1300, onComplete: () => n.destroy() });
     } });
   }
@@ -747,7 +753,7 @@ export class MiniUniqlo extends Phaser.Scene {
 
   update(time, dt) {
     dt = Math.min(dt, 50);
-    if (this.phase === 'intro') { this.updateOutside(dt); this.updateAmbience(dt); return; }
+    if (this.phase === 'intro') { this.updateAmbience(dt); return; }
     if (this.phase !== 'play' && this.phase !== 'fine') return;
     this.playT += dt;
     this.spd += (this.spdTarget - this.spd) * Math.min(1, dt / 250);

@@ -484,7 +484,7 @@ export const UNIQLO = {
   lines: {
     sgradevole: 'SGRADEVOLE.',
     poliziotto: 'SIGNORE,\nVADA A SINISTRA!',
-    mai: 'A SINISTRA?\nMAI!',
+    mai: 'VOLGARE.',
     incontro: 'AURELIO! MENO MALE\nCHE CI SEI! DOBBIAMO\nANDARE DA UNIQLO!',
     paura: ['AURELIO, MA DOVE\nSIAMO FINITI?', 'AURELIO, QUESTI SI\nSTANNO AVVICINANDO!', 'SILVIO,\nPROTEGGIMI!', 'CON SILVIO NON\nSAREBBE SUCCESSO.', 'MA ALMENO UNIQLO\nÈ APERTO?'],
     // caos vero: Antonio non si scompone (prov.)
