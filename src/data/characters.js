@@ -26,7 +26,7 @@ export const KARAOKE = {
   radius: 75,          // raggio delle onde d'urto (px)
   waveEvery: 500,      // ogni quanto parte un'onda (ms)
   shoutEvery: 1600,    // ogni quanto Aurelio urla una frase (ms)
-  lines: ['VAMOS, MI GENTE!', 'DI SERE NEREEE']
+  lines: ['VAMOS, MI GENTE!', 'DI SERE NEREEE', 'DARÍA LO QUE FUERA']
 };
 
 // Ostacoli: toccarli costa una vita
@@ -189,7 +189,7 @@ export const PORTAFOGLIO = {
   poloLine: 'LA NUOVA COLLEZIONE\nMASSIMO DUTTI!!',   // Antonio la urla quando cade la polo
   spawnEvery: [430, 640], // ogni quanto cade una cavolata (ms) - più oggetti: meno chiaro dove va Antonio
   antonioSpeed: 145,      // Antonio corre verso le cavolate (Aurelio va a 230)
-  saveLines: ['SGRADEVOLE!', 'AVVOCATO', 'BRUTTO GESTO', 'LORDI', 'MI CONSENTA', 'BRUTTISSIMO GESTO'],  // quando Aurelio gliela soffia
+  saveLines: ['SGRADEVOLE!', 'AVVOCATO', 'BRUTTO GESTO', 'LORDI', 'MI CONSENTA', 'BRUTTISSIMO GESTO', 'VOLGARE'],  // quando Aurelio gliela soffia
   // Fase 2: CAMERIERE DI BORDO. Aurelio porta un Camparino ad Antonio camminando sul ponte.
   // Tieni premuto = cammina; prima di ogni onda la prua si alza: se cammina durante il rollio, il Camparino trabocca.
   barca: {
@@ -297,7 +297,7 @@ export const SOLODIECI = {
   // Aurelio deve farne il meno possibile: quando Sergio si gira deve essere in movimento, sennò è beccato.
   serie: 16,              // ripetizioni di Sergio (la serie finisce al primo controllo dopo la 16ª; era 14, +2 girate dal 04/12)
   maxBeccato: 3,          // alla terza volta che Sergio lo becca fermo: perso
-  domsMax: 15,            // flessioni reali che riempiono la barra "DOMS" (= sconfitta). 04/12: era 13; con finte e girate lunghe il bot perfetto ne fa 11-13
+  domsMax: 18,            // flessioni reali che riempiono la barra "DOMS" (= sconfitta). 05/12: era 15 (troppo difficile, Sergio); 04/12: era 13; con finte e girate lunghe il bot perfetto ne fa 11-13
   repMs: 800,             // durata di una flessione di Aurelio (discesa + risalita)
   bottomAt: 0.45,         // a che punto della flessione Aurelio tocca giù (lì la flessione conta come fatta)
   graceMs: 120,           // tolleranza: Sergio "vede" ancora per tanto dopo essersi girato
