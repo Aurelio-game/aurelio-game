@@ -37,8 +37,10 @@ async function startLevel() {
 }
 async function launchMini(key, scene) {
   if (key === 'carlos') await ev(() => window.game.scene.getScene('Level').startHashi(false));
+  else if (key === 'uniqlo') await ev(() => { const l = window.game.scene.getScene('Level'); l.startCorteo(); l.corteo.wiped = true; l.corteoWipe(); });   // corteo saltato: arriva subito la bandiera
   else await ev(k => window.game.scene.getScene('Level').startMini(k), key);
   await page.waitForFunction(s => window.game.scene.isActive(s), scene, { timeout: 5000 });
+  if (key === 'uniqlo') { await sleep(500); await ev(() => window.game.scene.getScene('MiniUniqlo').instructions()); await sleep(800); await tap(); return; }   // salta l'intro, poi via
   await sleep(700); await tap(); // supera l'intro
 }
 const mini = s => `window.game.scene.getScene('${s}')`;
@@ -157,6 +159,19 @@ const CASES = {
     if (L.beaten) return 'Carlos non deve contare come amico battuto';
     return null;
   } },
+  uniqlo: { scene: 'MiniUniqlo', play: ['play'], field: 'playT', ends: {
+    'vinto (acquisti salvati)': async () => { await waitPhase('MiniUniqlo', ['play']); await sleep(800); await ev(() => { const s = window.game.scene.getScene('MiniUniqlo'); s.lost = ['busta']; s.held = s.held.filter(k => k !== 'busta'); s.T = 55990; }); },
+    'perso (3 acquisti persi)': async () => { await waitPhase('MiniUniqlo', ['play']); await sleep(800); await ev(() => { const s = window.game.scene.getScene('MiniUniqlo'); s.lost = ['busta', 'profumo', 'costume']; s.held = ['occhiali', 'portafoglio']; s.T = 55990; }); },
+  }, leave: async () => {
+    if (!await waitPhase('MiniUniqlo', ['result'], 20000)) return 'NON arriva al risultato (phase=' + await ev(() => window.game.scene.getScene('MiniUniqlo').phase) + ')';
+    const win = await ev(() => window.game.scene.getScene('MiniUniqlo').win_);
+    const r = await leaveResult('MiniUniqlo'); if (r) return r;
+    const L = await ev(() => { const l = window.game.scene.getScene('Level'); return { u: l.uniqlo, cool: l.cool, corteo: !!l.corteo, beaten: l.beaten.length, lives: l.lives }; });
+    if (L.u !== 'done' || L.corteo) return 'ritorno sbagliato (' + JSON.stringify(L) + ')';
+    if (L.cool !== win) return 'occhiali sbagliati (vinto=' + win + ', occhiali=' + L.cool + ')';
+    if (L.beaten || L.lives !== 3) return 'Uniqlo non deve cambiare amici battuti né vite (' + JSON.stringify(L) + ')';
+    return null;
+  } },
 };
 
 const only = process.argv[3];
@@ -185,6 +200,7 @@ for (const [key, c] of Object.entries(CASES)) {
         if (s === 'MiniCheers' && window.game.scene.isActive('MiniBurraco')) out.push('burraco rimasto attivo');
         if (s === 'MiniSoloDieci' && window.game.scene.isActive('MiniSaggio')) out.push('saggio rimasto attivo');
         if (s === 'MiniHashimuri' && (m.errori || m.fill.some(f => f > 0.5) || m.potGone || m.finSergio || m.drainK !== undefined || m.mint > 0.5)) out.push("stato dell'Hashimuri rimasto dal giro prima");
+        if (s === 'MiniUniqlo' && (m.lost.length || m.ending || m.held.length + m.drops.length < 5 || m.scriptIdx > 2 || m.cameras.main.zoom !== 1)) out.push('stato di OPERAZIONE UNIQLO rimasto dal giro prima');
         if (s === 'MiniSoloDieci' && (m.sCount > 6 || m.beccato > 1 || m.real > 3 || m.flatK || m.catanOn || m.lState === 'final')) out.push('stato di SOLO DIECI rimasto dal giro prima');
         return out;
       }, c.scene);

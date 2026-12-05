@@ -455,3 +455,48 @@ export const HASHIMURI = {
     azucar: '¡MÁS AZÚCAR!'
   }
 };
+
+// Easter egg "OPERAZIONE UNIQLO" (05/12): dopo il 3° amico battuto un corteo invade viale Lombardia,
+// poi Aurelio accompagna Antonio dalla Rinascente a Uniqlo. Una volta per partita, fuori leggenda:
+// non conta come amico battuto e non ridà vite. Vinto (almeno 3 acquisti salvati) = occhiali da sole
+// su Aurelio per il resto della partita (+ punti). Le battute segnate "prov." sono provvisorie (da confermare con Sergio).
+export const UNIQLO = {
+  appearAfterMs: 6000,   // nel livello: dopo il ritorno dal 3° amico
+  points: 300,           // vinto
+  winItems: 3,           // acquisti da salvare (su 5) per vincere
+  corteo: {              // invasione del livello (ms dall'inizio dell'evento)
+    soundAt: 0, walkersAt: 1200, flagsAt: 3000, denseAt: 4500,
+    slowFrom: 2500, stopAt: 7000,      // Aurelio rallenta fino a fermarsi
+    controlUntil: 6000,                // poi il giocatore perde il controllo
+    puzzledAt: 7600, wipeAt: 9200       // "?!" e poi la bandiera che copre lo schermo
+  },
+  // mini-gioco
+  scroll: 105,           // velocità della strada (px/s)
+  aurY: 300, antY: 354,  // Aurelio davanti, Antonio un passo dietro
+  aurSpeed: 260,
+  followDelayMs: 380,    // Antonio segue Aurelio con un po' di ritardo
+  antSpeed: 210,
+  // livello centro sociale (0-100): sale SOLO con i manifestanti innocui, non con il caos vero
+  meter: { near: 52, rate: 34, decay: 8, panicDrop: 50, ragazza: 45, tocco: 30, silvio: -60 },
+  // copione (ms di "storia": durante le gag il tempo rallenta)
+  script: { tutorial: 1500, lollo1: 10000, ragazza: 16000, tocco: 25000, lollo2: 31500, silvio: 37500, bidone: 43500, lollo3: 50000, fine: 56000 },
+  lines: {
+    sgradevole: 'SGRADEVOLE.',
+    poliziotto: 'SIGNORE,\nVADA A SINISTRA!',
+    mai: 'A SINISTRA?\nMAI!',
+    incontro: 'AURELIO! MENO MALE\nCHE CI SEI! DOBBIAMO\nANDARE DA UNIQLO!',
+    paura: ['AURELIO, MA DOVE\nSIAMO FINITI?', 'AURELIO, QUESTI SI\nSTANNO AVVICINANDO!', 'SILVIO,\nPROTEGGIMI!', 'CON SILVIO NON\nSAREBBE SUCCESSO.', 'MA ALMENO UNIQLO\nÈ APERTO?'],
+    // caos vero: Antonio non si scompone (prov.)
+    calmo: ['MILANO VIVACE,\nOGGI', 'CHE BEL\nFUOCHINO', 'UN PO\' DI\nMOVIMENTO', 'TUTTO\nNORMALE'],
+    ragazza: 'NON MI TOCCARE!',
+    tocco: 'MI HA TOCCATO!\nMI HA TOCCATO!',
+    disinfettante: 'AURELIO,\nDISINFETTANTE!',
+    silvio: 'SILVIO...',
+    hyyyha: 'HYYY HA!',
+    lollo1: 'SCUSI, MI HANNO\nRUBATO LE AIRPODS.',
+    cop: 'INDIETRO!\nINDIETRO!',          // prov.
+    lollo2: 'LE MIE AIRPODS!\nMA CHE #@!%&...',
+    lollo3: 'MI DICE CHE SONO\nANCORA QUA!',
+    fine: 'STO DA DIO!'
+  }
+};

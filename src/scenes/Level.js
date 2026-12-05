@@ -1,12 +1,15 @@
 import { W, H, txt, PLAYER_Y, FOG_R, save } from '../util.js';
 import { sfx } from '../sfx.js';
-import { FRIENDS, BOOSTERS, OBSTACLES, CRUTCHES, DONKEY, LEVEL, SPAWN_WEIGHTS, BOSS, MONTAGNA, NEBBIA, PORTAFOGLIO, KARAOKE, CHEERS, SOLODIECI, BURRACO, PALOMA, HASHIMURI } from '../data/characters.js';
+import { FRIENDS, BOOSTERS, OBSTACLES, CRUTCHES, DONKEY, LEVEL, SPAWN_WEIGHTS, BOSS, MONTAGNA, NEBBIA, PORTAFOGLIO, KARAOKE, CHEERS, SOLODIECI, BURRACO, PALOMA, HASHIMURI, UNIQLO } from '../data/characters.js';
 import { makeHashimuriTex } from './MiniHashimuri.js';
+import { makeUniqloTex } from './MiniUniqlo.js';
 
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
 export class Level extends Phaser.Scene {
   constructor() { super('Level'); }
+
+  init(data) { this.testCorteo = !!data?.testCorteo; }   // link di prova ?mini=corteo
 
   create() {
     this.elapsed = 0; this.distance = 0; this.bonus = 0; this.lives = LEVEL.startLives;
@@ -18,6 +21,10 @@ export class Level extends Phaser.Scene {
     // Hashimuri (Carlos): none -> waiting (dopo il 4° amico) -> abducting (Carlos rapisce Aurelio) -> playing -> done | missed (= torna come epilogo)
     this.hashi = 'none'; this.hashiAt = 0; this.thief = null;
     makeHashimuriTex(this);
+    // Operazione Uniqlo (easter egg): none -> waiting (dopo il 3° amico) -> corteo -> playing -> done. Una volta per partita.
+    this.uniqlo = 'none'; this.uniqloAt = 0; this.corteo = null; this.leaflets = [];
+    this.cool = false;   // vinto Operazione Uniqlo: occhiali da sole su Aurelio per il resto della partita
+    makeUniqloTex(this);
 
     this.bg = this.add.tileSprite(W / 2, H / 2, W, H, 'road');
     this.items = this.physics.add.group();
@@ -33,6 +40,10 @@ export class Level extends Phaser.Scene {
     this.donkey = this.add.image(0, 0, 'asino').setScale(3).setDepth(6).setVisible(false);
     this.fanImg = this.add.image(0, 0, 'ventilatore').setScale(2).setDepth(7).setVisible(false);
     this.fogImg = this.add.image(W / 2, PLAYER_Y, 'nebbia').setDepth(15).setAlpha(0); this.fogAlpha = 0;
+    // occhiali da sole: seguono Aurelio anche quando il gioco è fermo (rapimento di Carlos ecc.)
+    this.coolImg = this.add.image(0, 0, 'ul_occhiali_aur').setScale(2).setDepth(5.05).setVisible(false);
+    this.events.on('postupdate', this.updateCool, this);
+    this.events.once('shutdown', () => this.events.off('postupdate', this.updateCool, this));
 
     // Controlli: trascina il dito (o tieni premuto) per spostarti; frecce su PC
     this.targetX = null;
@@ -123,6 +134,10 @@ export class Level extends Phaser.Scene {
       g.destroy(); this.targetX = null;
       this.frozen = false; this.physics.resume();
       this.showSign();
+      if (this.testCorteo) {   // link di prova: 3 amici già battuti, il corteo arriva subito
+        ['javier', 'francesco', 'sergio'].forEach(k => this.markBeaten(k));
+        this.uniqloAt = this.elapsed + 2500;
+      }
     };
     this.time.delayedCall(300, () => {   // piccolo ritardo: evita di saltare la leggenda per sbaglio
       this.input.once('pointerup', start);
@@ -188,20 +203,27 @@ export class Level extends Phaser.Scene {
     const sb = this.effects.sbronza ? Math.min(1, this.effects.sbronza / 800) : 0;
     this.cameras.main.setRotation(Math.sin(this.elapsed / 500) * 0.045 * sb);
 
-    // Comparsa oggetti
-    this.spawnMs -= dt;
-    if (this.spawnMs <= 0) {
-      if (this.boss && !this.boss.leaving) { this.spawnRandom(fall, BOSS.weights); this.spawnMs = BOSS.spawnEvery / BOSS.speedUp; }
-      else { this.spawnRandom(fall); this.spawnMs = Math.max(450, 950 - this.elapsed / 1000 * 9); }
+    this.updateLeaflets(dt, fall);
+    if (this.corteo) this.updateCorteo(dt);
+    else {
+      // Comparsa oggetti
+      this.spawnMs -= dt;
+      if (this.spawnMs <= 0) {
+        if (this.boss && !this.boss.leaving) { this.spawnRandom(fall, BOSS.weights); this.spawnMs = BOSS.spawnEvery / BOSS.speedUp; }
+        else { this.spawnRandom(fall); this.spawnMs = Math.max(450, 950 - this.elapsed / 1000 * 9); }
+      }
+      const friendFalling = this.items.getChildren().some(i => i.kind === 'friend');
+      // mentre c'è la Maggipinto (o sta per arrivare il corteo) non arrivano amici
+      if (!this.boss && this.uniqlo !== 'waiting' && this.elapsed >= this.nextFriendAt && !friendFalling) {
+        this.spawnFriend(fall);
+        this.nextFriendAt = this.elapsed + 14000;
+      }
+      if (!this.boss && this.uniqlo !== 'waiting' && this.elapsed >= this.nextBossAt) this.startBoss();
+      // Operazione Uniqlo: il corteo invade il viale (dopo il 3° amico, mai con la Maggipinto o un amico in caduta)
+      if (this.uniqlo === 'waiting' && !this.boss && this.elapsed >= this.uniqloAt && !friendFalling) this.startCorteo();
+      // Carlos rapisce Aurelio e lo porta all'Hashimuri (dopo il 4° amico battuto, mai mentre c'è la Maggipinto)
+      else if (this.hashi === 'waiting' && this.uniqlo !== 'waiting' && !this.boss && this.elapsed >= this.hashiAt && !friendFalling) { this.abduct(false); return; }
     }
-    // mentre c'è la Maggipinto non arrivano amici
-    if (!this.boss && this.elapsed >= this.nextFriendAt && !this.items.getChildren().some(i => i.kind === 'friend')) {
-      this.spawnFriend(fall);
-      this.nextFriendAt = this.elapsed + 14000;
-    }
-    if (!this.boss && this.elapsed >= this.nextBossAt) this.startBoss();
-    // Carlos rapisce Aurelio e lo porta all'Hashimuri (dopo il 4° amico battuto, mai mentre c'è la Maggipinto)
-    if (this.hashi === 'waiting' && !this.boss && this.elapsed >= this.hashiAt && !this.items.getChildren().some(i => i.kind === 'friend')) { this.abduct(false); return; }
     this.updateThief(dt);
     if (this.boss) this.updateBoss(t, dt, fall);
     this.updateDim(dt);
@@ -214,7 +236,7 @@ export class Level extends Phaser.Scene {
     }
   }
 
-  fallSpeed() { return Math.min(LEVEL.startSpeed + this.elapsed / 1000 * LEVEL.accel, LEVEL.maxSpeed) * (this.boss && !this.boss.leaving ? BOSS.speedUp : 1); }
+  fallSpeed() { return Math.min(LEVEL.startSpeed + this.elapsed / 1000 * LEVEL.accel, LEVEL.maxSpeed) * (this.boss && !this.boss.leaving ? BOSS.speedUp : 1) * this.corteoK(); }
   score() { return Math.floor(this.distance) + this.bonus; }
 
   movePlayer(dt) {
@@ -225,6 +247,7 @@ export class Level extends Phaser.Scene {
     else if (this.effects.wide) speed *= DONKEY.wideSpeed;
     if (this.effects.doms) speed *= 0.75;   // DOMS di Sergio: braccia a pezzi, si muove più lento
     if (this.effects.stuck) speed = 0;
+    if (this.corteo) speed *= this.corteo.t >= UNIQLO.corteo.controlUntil ? 0 : this.corteoK();   // il corteo lo rallenta fino a fermarlo
     const step = speed * dt / 1000;
     if (this.keys?.left.isDown) p.x -= step;
     else if (this.keys?.right.isDown) p.x += step;
@@ -379,6 +402,7 @@ export class Level extends Phaser.Scene {
   // ---------- contatti ----------
   onTouch(it) {
     if (this.frozen || this.ended || !it.active || it.reflected || it.bounced) return;
+    if (this.corteo) return;   // durante il corteo gli oggetti rimasti non fanno niente
     const k = it.kind;
 
     if (OBSTACLES[k]) {
@@ -536,6 +560,15 @@ export class Level extends Phaser.Scene {
     this.physics.resume(); this.frozen = false;
     if (!res) return;
     const p = this.player;
+    if (res.mini === 'uniqlo') {   // easter egg: fuori leggenda, niente vita in più né faccia colorata
+      this.uniqlo = 'done';
+      this.endCorteo();
+      if (res.win) {
+        this.cool = true; this.addBonus(UNIQLO.points); sfx.boost();
+        this.floatText(p.x, p.y - 50, 'OCCHIALI DA SOLE!', '#f4d03f');
+      } else this.floatText(p.x, p.y - 50, "IL CORTEO E' PASSATO", '#c8b49a');
+      return;
+    }
     if (res.mini === 'hashimuri') {   // Carlos non è nella leggenda: niente vita in più né faccia colorata
       p.setPosition(W / 2, PLAYER_Y).setAngle(0).setVisible(true);   // Carlos lo riporta giù
       if (res.win) {
@@ -639,6 +672,7 @@ export class Level extends Phaser.Scene {
     img.clearTint().setAlpha(1);
     this.tweens.add({ targets: img, scale: 2, duration: 200, yoyo: true });
     this.items.getChildren().filter(i => i.friend === key).forEach(i => i.destroy());
+    if (this.beaten.length === 3 && this.uniqlo === 'none') { this.uniqlo = 'waiting'; this.uniqloAt = this.elapsed + UNIQLO.appearAfterMs; }
     if (this.beaten.length === 4 && this.hashi === 'none') { this.hashi = 'waiting'; this.hashiAt = this.elapsed + HASHIMURI.appearAfterMs; }
     if (this.beaten.length === Object.keys(FRIENDS).length) this.victory();
   }
@@ -689,9 +723,115 @@ export class Level extends Phaser.Scene {
     } });
   }
 
+  // ---------- Operazione Uniqlo: il corteo invade il viale ----------
+  corteoK() {   // 1 = velocità normale, 0 = fermo (il corteo blocca la strada)
+    const c = this.corteo; if (!c) return 1;
+    const C = UNIQLO.corteo;
+    return Phaser.Math.Clamp(1 - (c.t - C.slowFrom) / (C.stopAt - C.slowFrom), 0, 1);
+  }
+
+  startCorteo() {
+    this.uniqlo = 'corteo';
+    this.corteo = { t: 0, people: [], spawnMs: 0, chantMs: 0, puzzled: false, wiped: false };
+  }
+
+  updateCorteo(dt) {
+    const c = this.corteo, C = UNIQLO.corteo;
+    c.t += dt;
+    const fall = this.fallSpeed(), s = dt / 1000;
+    // cori: prima lontani, poi sempre più forti
+    c.chantMs -= dt;
+    if (c.chantMs <= 0) {
+      c.chantMs = 1700;
+      const v = Math.min(0.065, 0.01 + c.t / C.wipeAt * 0.055);
+      sfx.tone([233, 233, 262], 0.16, 'square', v * 0.6); sfx.noise(0.5, 500, v);
+    }
+    // gente che attraversa: prima pochi, poi bandiere e cartelli, poi la folla
+    if (c.t >= C.walkersAt && !c.wiped) {
+      c.spawnMs -= dt;
+      if (c.spawnMs <= 0) {
+        const dense = c.t >= C.denseAt;
+        c.spawnMs = dense ? 100 : c.t >= C.flagsAt ? 360 : 650;
+        this.corteoPerson(dense, c.t >= C.flagsAt);
+      }
+    }
+    for (const p of c.people) {
+      p.x += p.vx * s; p.y += fall * s;
+      const bob = Math.abs(Math.sin(this.elapsed / 150 + p.seed)) * 2;
+      p.img.setPosition(p.x, p.y - bob).setDepth(p.y < PLAYER_Y ? 3.5 : 5.5);
+      p.flag?.setPosition(p.x + (p.vx > 0 ? 12 : -12), p.y - 26 - bob).setFlipX(p.vx < 0).setAngle(Math.sin(this.elapsed / 200 + p.seed) * 8).setDepth(p.img.depth + 0.01);
+      p.sign?.setPosition(p.x, p.y - 30 - bob).setDepth(p.img.depth + 0.01);
+      if (p.x < -50 || p.x > W + 50 || p.y > H + 50) p.dead = true;
+    }
+    c.people = c.people.filter(p => { if (p.dead) { p.img.destroy(); p.flag?.destroy(); p.sign?.destroy(); return false; } return true; });
+    if (c.t >= C.controlUntil) this.targetX = null;
+    if (c.t >= C.puzzledAt && !c.puzzled) { c.puzzled = true; this.floatText(this.player.x, this.player.y - 46, '?!', '#f4d03f'); sfx.near(); }
+    if (c.t >= C.wipeAt && !c.wiped) { c.wiped = true; this.corteoWipe(); }
+  }
+
+  corteoPerson(dense, flags) {
+    const c = this.corteo, dir = Math.random() < 0.5 ? 1 : -1;
+    // con la folla anche all'altezza di Aurelio (e davanti a lui): il corteo invade tutto il viale
+    const y = dense ? Phaser.Math.Between(60, PLAYER_Y + 50) : Phaser.Math.Between(50, PLAYER_Y - 80);
+    const img = this.add.image(dir > 0 ? -24 : W + 24, y, pick(['ul_manif1', 'ul_manif2', 'ul_manif3', 'ul_manif4'])).setScale(2).setFlipX(dir < 0);
+    const p = { img, x: img.x, y, vx: dir * Phaser.Math.Between(dense ? 45 : 35, dense ? 80 : 65), seed: Math.random() * 1000 };
+    if (flags && Math.random() < 0.4) p.flag = this.add.image(p.x, y, 'ul_bandiera').setScale(1.6);
+    else if (flags && Math.random() < 0.2) p.sign = this.add.image(p.x, y, 'ul_cartello').setScale(1.6);
+    c.people.push(p);
+  }
+
+  // una bandiera enorme passa davanti alla visuale e la copre: si passa alla Rinascente
+  corteoWipe() {
+    const g = this.add.graphics().setDepth(55);
+    const FW = W + 70;
+    g.fillStyle(0x151515).fillRect(0, 0, FW, H / 3);
+    g.fillStyle(0xf4f1ea).fillRect(0, H / 3, FW, H / 3);
+    g.fillStyle(0x2f8a3a).fillRect(0, H * 2 / 3, FW, H / 3 + 1);
+    g.fillStyle(0xd4142a).fillTriangle(0, 0, W * 0.5, H / 2, 0, H);
+    g.fillStyle(0x5e3a1c).fillRect(-8, -10, 8, H + 20);   // asta
+    g.x = -FW - 10; this.flagWipe = g;
+    sfx.whoosh();
+    this.tweens.add({ targets: g, x: -30, duration: 650, ease: 'Sine.inOut', onComplete: () => {
+      this.frozen = true; this.targetX = null; this.physics.pause();
+      for (const p of this.corteo.people) { p.img.destroy(); p.flag?.destroy(); p.sign?.destroy(); }
+      this.corteo.people = [];
+      for (const it of [...this.items.getChildren()]) if (it.kind !== 'friend') it.destroy();
+      this.uniqlo = 'playing';
+      this.time.delayedCall(250, () => { this.scene.launch('MiniUniqlo'); this.scene.pause(); });
+    } });
+  }
+
+  // ritorno: la bandiera si sposta, il corteo è passato, per terra restano i volantini
+  endCorteo() {
+    this.corteo = null;
+    for (let i = 0; i < 9; i++) {
+      const l = this.add.image(Phaser.Math.Between(30, W - 30), Phaser.Math.Between(40, PLAYER_Y - 20), 'ul_volantino').setScale(2).setDepth(0.5).setAngle(Phaser.Math.Between(-40, 40));
+      this.leaflets.push(l);
+    }
+    this.nextFriendAt = Math.max(this.nextFriendAt, this.elapsed + 3000);
+    this.nextBossAt = Math.max(this.nextBossAt, this.elapsed + 6000);
+    const g = this.flagWipe; this.flagWipe = null;
+    if (g) this.tweens.add({ targets: g, x: W + 40, duration: 700, ease: 'Sine.in', onComplete: () => g.destroy() });
+  }
+
+  updateLeaflets(dt, fall) {
+    if (!this.leaflets.length) return;
+    for (const l of this.leaflets) l.y += fall * dt / 1000;
+    this.leaflets = this.leaflets.filter(l => { if (l.y > H + 20) { l.destroy(); return false; } return true; });
+  }
+
+  // occhiali da sole (premio di Operazione Uniqlo): sugli occhi di Aurelio, qualunque cosa stia facendo
+  updateCool() {
+    const p = this.player, on = this.cool && p.visible;
+    this.coolImg.setVisible(on);
+    if (!on) return;
+    const off = p.texture.key === 'aurelio_larghe' ? 9 : 8, a = Phaser.Math.DegToRad(p.angle);
+    this.coolImg.setPosition(p.x + Math.sin(a) * off, p.y - Math.cos(a) * off).setAngle(p.angle).setAlpha(p.alpha);
+  }
+
   // ---------- pausa (solo nel livello principale) ----------
   pauseGame() {
-    if (this.pausedGame || this.frozen || this.ended) return;
+    if (this.pausedGame || this.frozen || this.ended || this.corteo) return;
     this.pausedGame = true; this.pausedAt = Date.now();
     this.frozen = true; this.targetX = null; this.physics.pause();
     this.tweens.pauseAll(); this.time.paused = true;
