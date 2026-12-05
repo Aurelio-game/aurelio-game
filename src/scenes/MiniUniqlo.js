@@ -25,7 +25,11 @@ const ITEMS = [
   { key: 'profumo', tex: 'ul_profumo' },
   { key: 'occhiali', tex: 'occhiali' },
   { key: 'portafoglio', tex: 'portafoglio' },
-  { key: 'costume', tex: 'ul_costume' }
+  { key: 'costume', tex: 'ul_costume' },
+  // persi da Antonio scappando dalla Rinascente: sono già per strada, da raccogliere
+  { key: 'orologio', tex: 'orologio', road: true },
+  { key: 'scarpe', tex: 'scarpe', road: true },
+  { key: 'sigaro', tex: 'sigaro', road: true }
 ];
 
 // ---------- pixel art (stessa palette e stesso contorno automatico di sprites.js) ----------
@@ -359,7 +363,7 @@ export class MiniUniqlo extends Phaser.Scene {
     this.gag = 0; this.ending = false; this.inputOn = true;
     this.targetX = null; this.stun = 0; this.hurtAnt = 0;
     this.meter = 0; this.fearArmed = true; this.panicCd = 0; this.lineCd = 0; this.chantCd = 0; this.portraitKey = '';
-    this.held = ITEMS.map(i => i.key); this.lost = []; this.drops = [];
+    this.held = ITEMS.filter(i => !i.road).map(i => i.key); this.lost = []; this.drops = [];
     this.npcs = []; this.threats = []; this.fires = []; this.props = [];
     this.timers = { bin: 2500, group: 1500, barrier: 3000, molotov: 4000 };
     this.hist = []; this.bubbles = {}; this.hint = null; this.speakers = {};
@@ -399,93 +403,96 @@ export class MiniUniqlo extends Phaser.Scene {
     this.time.delayedCall(300, () => { this.canSkipNow = true; });
     this.amb = 'muffled'; this.ambCd = 0;   // rumore della manifestazione: off / muffled (attutito) / full
 
-    // --- 1. I profumi in primissimo piano: la mano di Antonio sceglie, lui in cuffia è in pace ---
+    // --- 1. Dal punto di vista dello scaffale: solo profumi (con le marche) e una mano che li sposta ---
     at(1500, () => {
-      cut(); this.rinascente(C);
-      cam.setZoom(3).centerOn(150, 302);
+      cut(); this.amb = 'muffled';
+      this.shelfScene(C);
+      cam.centerOn(W / 2, 826);   // solo scaffale e flaconi: di Antonio non si vede niente
       this.musicOn();
-      const hand = this.add.image(126, 350, 'ul_mano').setScale(3); C.addAt(hand, C.getIndex(this.counterG));   // spunta da dietro il bancone
-      const [b1, b2] = [this.bottles[1], this.bottles[2]];
-      // prende un flacone, lo annusa, lo rimette giù...
-      this.tweens.chain({ targets: hand, tweens: [
-        { x: b1.x, y: b1.y + 6, duration: 450, ease: 'Sine.out' },
-        { y: b1.y - 8, duration: 300, onStart: () => this.tweens.add({ targets: b1, y: b1.y - 14, angle: -12, duration: 300 }) },
-        { y: b1.y - 2, duration: 500, delay: 500, onStart: () => this.tweens.add({ targets: b1, y: b1.y, angle: 0, duration: 500, delay: 500 }) },
-        // ...ne sceglie un altro e lo porta al naso
-        { x: b2.x, y: b2.y + 6, duration: 400, delay: 150 },
-        { x: 156, y: 292, duration: 500, ease: 'Sine.inOut', onStart: () => this.tweens.add({ targets: b2, x: 156, y: 278, angle: 15, duration: 500, ease: 'Sine.inOut' }) },
-        { x: b2.homeX, y: b2.y + 6, duration: 500, delay: 700, onStart: () => { this.sparkle(C, 160, 270); this.tweens.add({ targets: b2, x: b2.homeX, y: b2.homeY, angle: 0, duration: 500, delay: 700 }); } },
-        { x: 126, y: 360, duration: 500 }
+      const [cartier, chanel, prada] = this.bottles;
+      const arm = this.arm;
+      // la mano scende dall'alto, sposta il Cartier, poi prende lo Chanel
+      this.tweens.chain({ targets: arm, tweens: [
+        { x: cartier.x + 6, y: 640, duration: 700, ease: 'Sine.out' },
+        { x: cartier.x - 22, duration: 450, ease: 'Sine.inOut', onStart: () => this.tweens.add({ targets: cartier, x: cartier.x - 22, duration: 450, ease: 'Sine.inOut' }) },
+        { y: 560, duration: 350 },
+        { x: prada.x, y: 640, duration: 500, delay: 250 },
+        { angle: 8, duration: 200, yoyo: true, repeat: 1 },
+        { x: chanel.x, y: 648, duration: 500, delay: 200 }
       ] });
     });
-    // --- 2. La camera si allarga: dietro di lui, dalla vetrina, Milano nel caos. Lui non se ne accorge ---
-    at(6200, () => {
-      cam.zoomTo(1, 2600, 'Sine.easeInOut'); cam.pan(W / 2, H / 2, 2600, 'Sine.easeInOut');
-      this.outBusy = true;
-      for (let i = 0; i < 4; i++) this.time.delayedCall(700 + i * 600, () => this.phase === 'intro' && this.sparkle(C, Phaser.Math.Between(90, 210), Phaser.Math.Between(300, 330)));
+    // --- 2. Prende lo Chanel: la camera segue il profumo e scopre Antonio (in cuffia, beatissimo) e la vetrina ---
+    at(5400, () => {
+      const chanel = this.bottles[1], arm = this.arm;
+      // il flacone si allontana dalla camera verso il naso di Antonio (rimpicciolisce), la mano esce di scena
+      this.tweens.add({ targets: chanel, y: 478, x: W / 2 + 44, scale: 0.42, duration: 1500, ease: 'Sine.inOut' });
+      this.tweens.add({ targets: arm, y: '-=260', alpha: 0, duration: 1000, ease: 'Sine.in' });
+      cam.pan(W / 2, 400, 1700, 'Sine.easeInOut');
+      this.time.delayedCall(1600, () => { if (this.phase === 'intro') { this.sparkle(C, 150, 400); this.outBusy = true; } });
     });
-    // --- 3. Un bidone sbatte sulla vetrina: si toglie una cuffia, arriva tutto il rumore ---
-    at(10600, () => {
-      const bin = this.add.image(W / 2, 140, 'ul_bidone').setScale(0.5).setAlpha(0.9); this.outside?.add(bin);
-      this.tweens.add({ targets: bin, scale: 4, angle: 200, duration: 450, ease: 'Quad.in', onComplete: () => {
-        cam.shake(180, 0.012); sfx.thud(); sfx.noise(0.15, 400, 0.08, 0, 'lowpass');
-        const crack = this.add.graphics(); C.add(crack);
-        crack.lineStyle(2, 0xf4f1ea, 0.9).lineBetween(135, 140, 112, 112).lineBetween(135, 140, 162, 118).lineBetween(135, 140, 128, 176).lineBetween(135, 140, 168, 160);
-        this.tweens.add({ targets: bin, alpha: 0, y: 260, duration: 400 });
+    // --- 3. Intanto un bidone arriva dritto sulla vetrata ---
+    at(9200, () => {
+      const wn = this.win;
+      const bin = this.add.image(wn.x + wn.w * 0.7, wn.y + wn.h * 0.4, 'ul_bidone').setScale(1).setAlpha(0.95); this.outside?.add(bin);
+      this.tweens.add({ targets: bin, scale: 7, angle: 220, x: wn.x + wn.w * 0.45, duration: 500, ease: 'Quad.in', onComplete: () => {
+        cam.shake(200, 0.014); sfx.thud(); sfx.noise(0.15, 400, 0.08, 0, 'lowpass');
+        const cx = wn.x + wn.w * 0.45, cy = wn.y + wn.h * 0.4;
+        const crack = this.add.graphics(); C.addAt(crack, C.getIndex(this.antIntro));
+        crack.lineStyle(3, 0xf4f1ea, 0.9);
+        [[-60, -50], [70, -40], [-30, 80], [80, 60], [-80, 20], [20, -80]].forEach(([dx, dy]) => crack.lineBetween(cx, cy, cx + dx, cy + dy));
+        this.tweens.add({ targets: bin, alpha: 0, y: '+=120', duration: 500 });
+        // la musica in cuffia si interrompe: arriva tutto il rumore di fuori
+        this.musicOff(); this.amb = 'full'; this.ambCd = 0; sfx.noise(0.5, 1200, 0.07); this.chant(0.06);
         this.tweens.killTweensOf([this.antIntro, this.phones]); this.antIntro.setAngle(0); this.phones.setAngle(0);
       } });
     });
-    at(11600, () => {
-      this.phones.setTexture('ul_cuffie1');
-      this.musicOff(); this.amb = 'full'; this.ambCd = 0;
-      sfx.noise(0.5, 1200, 0.07); this.chant(0.06);
-      cam.zoomTo(2.2, 380, 'Quad.easeOut'); cam.pan(150, 286, 380, 'Quad.easeOut');
+    // Antonio si gira verso il bidone (di spalle)...
+    at(10200, () => { this.antIntro.setTexture('antonio_retro'); this.phones.setVisible(false); this.sayAt(this.antIntro.x, 300, '!', 700, '#ff6b5b', 10); });
+    // ...si rigira verso la camera: "SGRADEVOLE."
+    at(11500, () => {
+      this.antIntro.setTexture('antonio_fianchi'); this.phones.setVisible(true).setTexture('ul_cuffie1');
+      cam.zoomTo(1.5, 300, 'Quad.easeOut'); cam.pan(W / 2, 380, 300, 'Quad.easeOut');
     });
-    at(12500, () => this.sayAt(150, 248, L.sgradevole, 1500, '#ffffff', 7));
-    at(14200, () => {
-      cam.zoomTo(1, 300); cam.pan(W / 2, H / 2, 300);
-      const bag = this.add.image(this.antIntro.x - 30, 318, 'ul_busta').setScale(2.4); C.add(bag);
-      this.tweens.add({ targets: [this.antIntro, this.phones, bag], x: '-=220', delay: 300, duration: 900, ease: 'Quad.in' });
-    });
-    // --- 4. Fuori. Il poliziotto: "vada a sinistra!" ---
-    at(15600, () => {
+    at(12000, () => this.sayAt(W / 2, 290, L.sgradevole, 1600, '#ffffff', 8));
+    // --- 4. Fuori: Antonio scende le scale della Rinascente (di spalle), il poliziotto di fronte, le strade a destra e a sinistra ---
+    at(14000, () => {
       cut(); this.amb = 'full';
-      this.street(C);
-      this.cop = this.add.image(206, 330, 'ul_poliziotto').setScale(3); C.add(this.cop);
-      this.antIntro = this.add.image(44, 332, 'antonio_fianchi').setScale(3).setAlpha(0); C.add(this.antIntro);
-      this.antBag = this.add.image(18, 356, 'ul_busta').setScale(2.4).setAlpha(0); C.add(this.antBag);
-      this.tweens.add({ targets: [this.antIntro, this.antBag], alpha: 1, x: '+=40', duration: 500 });
+      this.exitScene(C);
+      this.tweens.add({ targets: [this.antIntro, this.antBag], y: '-=96', scale: '-=0.5', duration: 1500, ease: 'Sine.inOut' });
+      for (let i = 0; i < 4; i++) this.time.delayedCall(150 + i * 340, () => this.phase === 'intro' && sfx.thud());
     });
-    at(16400, () => {
-      this.sayAt(this.cop.x - 20, 266, L.poliziotto, 2000, '#bfe3f0', 7);
-      const arr = txt(this, this.cop.x - 50, 324, '<', 14, '#f4d03f'); C.add(arr);
+    at(15900, () => {
+      this.sayAt(this.cop.x, 206, L.poliziotto, 2100, '#bfe3f0', 7);
+      const arr = txt(this, this.cop.x - 40, 262, '<', 14, '#f4d03f'); C.add(arr);   // indica la sua sinistra (per Antonio di spalle è la stessa)
       this.tweens.add({ targets: arr, x: arr.x - 8, duration: 220, yoyo: true, repeat: 4 });
     });
-    // tutto si ferma: silenzio...
-    at(18600, () => {
-      this.bgTweens.forEach(t => t.pause()); this.outBusy = false;
+    // tutto si ferma, silenzio: Antonio si gira verso di noi...
+    at(18200, () => {
+      this.bgTweens.forEach(t => t.pause());
       this.amb = 'off'; this.musicOff();
-      cam.zoomTo(3, 260, 'Quad.easeOut'); cam.pan(this.antIntro.x, 300, 260, 'Quad.easeOut');
+      this.antIntro.setTexture('antonio_fianchi');
+      cam.zoomTo(2.6, 300, 'Quad.easeOut'); cam.pan(this.antIntro.x, this.antIntro.y - 10, 300, 'Quad.easeOut');
     });
     // ...primissimo piano. "A SINISTRA? MAI!"
-    at(19500, () => {
+    at(19200, () => {
       const g = this.add.rectangle(W / 2, H / 2, W * 3, H * 3, 0x1a1423); C.add(g);
       cam.setZoom(1).centerOn(W / 2, H / 2);
       const face = this.add.image(W / 2, H / 2 + 20, 'antonio').setScale(8); C.add(face);
       this.tweens.add({ targets: face, scale: 10, duration: 1600, ease: 'Sine.out' });
       this.closeUp = [g, face];
     });
-    at(20300, () => { sfx.tone([196, 185, 147, 98], 0.2, 'sawtooth', 0.07); cam.shake(200, 0.008); this.sayAt(W / 2, 92, L.mai, 1700, '#f4d03f', 12); });
+    at(20000, () => { sfx.tone([196, 185, 147, 98], 0.2, 'sawtooth', 0.07); cam.shake(200, 0.008); this.sayAt(W / 2, 92, L.mai, 1700, '#f4d03f', 12); });
     // ...e svolta deliberatamente a destra, verso il caos
-    at(22200, () => {
+    at(21900, () => {
       this.closeUp.forEach(o => o.destroy());
       this.bgTweens.forEach(t => t.resume()); this.amb = 'full';
-      this.sayAt(this.cop.x, 266, '?!', 900, '#ff6b5b', 9);
+      this.sayAt(this.cop.x, 206, '?!', 900, '#ff6b5b', 9);
+      this.antIntro.setTexture('antonio_fianchi').setFlipX(false);
       this.tweens.add({ targets: [this.antIntro, this.antBag], x: W + 60, duration: 1500, ease: 'Quad.in' });
-      for (let i = 0; i < 4; i++) this.time.delayedCall(i * 330, () => { sfx.thud(); this.tweens.add({ targets: this.antIntro, y: 324, duration: 100, yoyo: true }); });
+      for (let i = 0; i < 4; i++) this.time.delayedCall(i * 330, () => { sfx.thud(); this.tweens.add({ targets: this.antIntro, y: this.antIntro.y - 4, duration: 100, yoyo: true }); });
     });
     // --- 5. L'incrocio: è già la visuale del gioco. Aurelio esce dalla metro, arriva Antonio ---
-    at(24000, () => {
+    at(23700, () => {
       cut(); this.amb = 'full';
       this.buildPlay(true);
       this.introC.setVisible(false);
@@ -494,60 +501,100 @@ export class MiniUniqlo extends Phaser.Scene {
       this.tweens.add({ targets: this.aurImg, y: this.aur.y, alpha: 1, duration: 700, ease: 'Quad.out' });
       this.tweens.add({ targets: this.antImg, x: this.ant.x, duration: 800, delay: 600, ease: 'Quad.out' });
     });
-    at(25500, () => { this.introSay = txt(this, this.ant.x, this.ant.y - 30, L.incontro, 7, '#ffffff').setOrigin(0.5, 1).setDepth(26); this.tweens.add({ targets: this.introSay, y: this.ant.y - 96, duration: 380, ease: 'Back.out' }); });
-    at(28600, () => this.instructions());
+    at(25200, () => { this.introSay = txt(this, this.ant.x, this.ant.y - 30, L.incontro, 7, '#ffffff').setOrigin(0.5, 1).setDepth(26); this.tweens.add({ targets: this.introSay, y: this.ant.y - 96, duration: 380, ease: 'Back.out' }); });
+    at(28300, () => this.instructions());
   }
 
-  // Rinascente, reparto profumi: parete chiara, vetrina enorme sul Duomo, bancone con i flaconi
-  rinascente(C) {
+  // Rinascente vista dallo scaffale dei profumi. Un'unica scena alta: in basso lo scaffale coi flaconi,
+  // sopra Antonio (grande) e dietro di lui la vetrata sulla piazza. La camera parte dallo scaffale e sale.
+  shelfScene(C) {
     const g = this.add.graphics(); C.add(g);
-    g.fillStyle(0xf2e8d8).fillRect(0, 0, W, H);
-    g.fillStyle(0x1a1423).fillRect(14, 40, W - 28, 196);
-    g.fillStyle(0x5a5a66).fillRect(18, 44, W - 36, 188);                       // fuori: piazza
-    g.fillStyle(0x7a7468); for (let x = 30; x < W - 20; x += 38) g.fillTriangle(x, 100, x + 10, 60, x + 20, 100);   // guglie del Duomo
-    g.fillStyle(0x6e6a66).fillRect(18, 100, W - 36, 30);
-    g.fillStyle(0x4a4a55).fillRect(18, 196, W - 36, 36);
+    g.fillStyle(0xf2e8d8).fillRect(-40, 0, W + 80, 1000);
+    // vetrata alle spalle di Antonio, con le guglie del Duomo e la piazza
+    const wn = this.win = { x: 6, y: 170, w: W - 12, h: 400 };
+    g.fillStyle(0x1a1423).fillRect(wn.x - 4, wn.y - 4, wn.w + 8, wn.h + 8);
+    g.fillStyle(0x8fb4c8).fillRect(wn.x, wn.y, wn.w, wn.h * 0.35);
+    g.fillStyle(0xd8cbb4); for (let x = wn.x; x < wn.x + wn.w; x += 34) g.fillTriangle(x, wn.y + wn.h * 0.42, x + 17, wn.y + 30 + (x % 3) * 12, x + 34, wn.y + wn.h * 0.42);
+    g.fillStyle(0xc4b59c).fillRect(wn.x, wn.y + wn.h * 0.42, wn.w, wn.h * 0.18);
+    g.fillStyle(0x6e6a66).fillRect(wn.x, wn.y + wn.h * 0.6, wn.w, wn.h * 0.4);
     const out = this.add.container(0, 0); C.add(out);
-    const mask = this.make.graphics({}, false).fillRect(18, 44, W - 36, 188);
-    out.setMask(mask.createGeometryMask());
+    out.setMask(this.make.graphics({}, false).fillRect(wn.x, wn.y, wn.w, wn.h).createGeometryMask());
     this.outside = out; this.outT = 0; this.outBusy = false;
+    g.fillStyle(0x1a1423).fillRect(W / 2 - 2, wn.y, 4, wn.h);
     const glass = this.add.graphics(); C.add(glass);
-    glass.fillStyle(0xffffff, 0.14).fillRect(18, 44, 50, 188).fillRect(150, 44, 16, 188);   // riflessi sul vetro
-    glass.fillStyle(0x1a1423).fillRect(W / 2 - 1, 40, 2, 196);
-    // luce calda da pubblicità di profumi
-    const glow = this.add.ellipse(150, 290, 200, 160, 0xfff0c8, 0.35); C.add(glow);
-    this.antIntro = this.add.image(150, 300, 'antonio_fianchi').setScale(3); C.add(this.antIntro);
-    this.phones = this.add.image(150, 300, 'ul_cuffie').setScale(3); C.add(this.phones);
-    this.tweens.add({ targets: [this.antIntro, this.phones], angle: { from: -4, to: 4 }, duration: 380, yoyo: true, repeat: -1 });
-    const counter = this.add.graphics(); C.add(counter); this.counterG = counter;
-    counter.fillStyle(0xc8a682).fillRect(0, 332, W, 30).fillStyle(0xa07e5c).fillRect(0, 358, W, 4).fillStyle(0xe0d4c0).fillRect(0, 362, W, H - 362);
-    this.bottles = [104, 134, 164, 196].map((x, i) => { const b = this.add.image(x, 318, i % 2 ? 'ul_profumo2' : 'ul_profumo').setScale(3); b.homeX = x; b.homeY = 318; C.add(b); return b; });
+    glass.fillStyle(0xffffff, 0.13).fillRect(wn.x + 10, wn.y, 40, wn.h).fillRect(190, wn.y, 14, wn.h);
+    // Antonio in cuffia, grande, beato
+    this.antIntro = this.add.image(W / 2, 470, 'antonio_fianchi').setScale(6); C.add(this.antIntro);
+    this.phones = this.add.image(W / 2, 470, 'ul_cuffie').setScale(6); C.add(this.phones);
+    this.tweens.add({ targets: [this.antIntro, this.phones], angle: { from: -3, to: 3 }, duration: 380, yoyo: true, repeat: -1 });
+    // il braccio (manica del cardigan) e la mano: entrano dall'alto, si vede solo la mano
+    const arm = this.add.container(W / 2, 470); C.add(arm);
+    arm.add(this.add.rectangle(0, -120, 26, 240, 0xc8a682).setStrokeStyle(3, 0x1a1423));
+    arm.add(this.add.image(0, 8, 'ul_mano').setScale(5).setAngle(90));
+    this.arm = arm;
+    // lo scaffale in primo piano con i flaconi (e le marche)
+    const shelfY = 820;
+    g.fillStyle(0xe8dcc8).fillRect(-40, 600, W + 80, 400);
+    const sh = this.add.graphics(); C.add(sh);
+    sh.fillStyle(0xa07e5c).fillRect(-40, shelfY, W + 80, 18).fillStyle(0x7a5a3c).fillRect(-40, shelfY + 18, W + 80, 8).fillStyle(0xd8cbb4).fillRect(-40, shelfY + 26, W + 80, 200);
+    const mk = (x, glassCol, liq, name, capCol) => {
+      const b = this.add.container(x, shelfY);
+      const bg = this.add.graphics();
+      bg.fillStyle(0x1a1423).fillRect(-34, -94, 68, 94);
+      bg.fillStyle(glassCol).fillRect(-31, -91, 62, 88);
+      bg.fillStyle(liq).fillRect(-27, -60, 54, 54);
+      bg.fillStyle(0xffffff, 0.45).fillRect(-27, -88, 8, 78);
+      bg.fillStyle(0x1a1423).fillRect(-14, -118, 28, 26); bg.fillStyle(capCol).fillRect(-11, -115, 22, 22);
+      bg.fillStyle(0xf4f1ea).fillRect(-29, -50, 58, 18);
+      b.add(bg); b.add(txt(this, 0, -41, name, 7, '#1a1423').setStroke('#f4f1ea', 0));
+      C.add(b); return b;
+    };
+    this.bottles = [
+      mk(48, 0xbfe3f0, 0xe8c05a, 'CARTIER', 0xd9a520),
+      mk(W / 2, 0xdcdce6, 0xf4e6c8, 'CHANEL', 0x151515),
+      mk(W - 48, 0xc0d8e0, 0xc0607a, 'PRADA', 0x2a2a2a)
+    ];
+    C.bringToTop(arm);
+    arm.y = 440;   // la mano parte appena sopra l'inquadratura
     this.noteEv?.remove();
     this.noteEv = this.time.addEvent({ delay: 520, loop: true, callback: () => {
       if (!this.mus || !this.antIntro?.active) return;
-      const n = this.add.image(this.antIntro.x + Phaser.Math.Between(-18, 18), 262, 'ul_nota').setScale(1.5); C.add(n);
-      this.tweens.add({ targets: n, y: n.y - 40, x: n.x + Phaser.Math.Between(-12, 12), alpha: 0, duration: 1300, onComplete: () => n.destroy() });
+      const n = this.add.image(this.antIntro.x + Phaser.Math.Between(-40, 40), 380, 'ul_nota').setScale(2.5); C.add(n);
+      this.tweens.add({ targets: n, y: n.y - 60, x: n.x + Phaser.Math.Between(-12, 12), alpha: 0, duration: 1300, onComplete: () => n.destroy() });
     } });
   }
 
-  // Fuori dalla Rinascente: facciata, guglie, gente che passa sullo sfondo
-  street(C) {
+  // Uscita dalla Rinascente: siamo sulla porta. Antonio scende i gradini di spalle; davanti, il poliziotto di fronte a noi;
+  // dietro di lui la strada che va a sinistra e a destra (ortogonale), con il corteo che passa.
+  exitScene(C) {
     const g = this.add.graphics(); C.add(g);
-    g.fillStyle(0xbfe3f0).fillRect(0, 0, W, 120);
-    g.fillStyle(0xd8cbb4); for (let x = 0; x < W; x += 30) g.fillTriangle(x, 120, x + 15, 40 + (x % 60), x + 30, 120);   // guglie
-    g.fillStyle(0xe8dcc8).fillRect(0, 110, W, 190);
-    g.fillStyle(0xc4b59c); for (let x = 12; x < W; x += 52) g.fillRect(x, 140, 34, 60);
-    g.fillStyle(0x1a1423).fillRect(20, 230, 60, 70); g.fillStyle(0x9ad0e8).fillRect(24, 234, 52, 66);   // porta della Rinascente
-    g.fillStyle(0x1a1423).fillRect(0, 116, W, 14);
-    C.add(txt(this, W / 2, 123, 'RINASCENTE', 7, '#f4f1ea'));
-    g.fillStyle(0x9b958c).fillRect(0, 300, W, H - 300);
-    g.fillStyle(0x8c867d); for (let y = 312; y < H; y += 14) g.fillRect(0, y, W, 1);
-    for (let i = 0; i < 6; i++) {
-      const dir = i % 2 ? 1 : -1, y = 286 + (i % 3) * 6;
-      const p = this.add.image(dir > 0 ? -20 - i * 40 : W + 20 + i * 40, y, pick(['ul_manif1', 'ul_manif2', 'ul_manif3', 'ul_manif4', 'ul_maranza'])).setScale(1.5).setFlipX(dir < 0); C.add(p);
-      const fl = i % 2 ? this.add.image(p.x + 10, y - 20, 'ul_bandiera').setScale(1.3) : null; if (fl) C.add(fl);
-      this.bgTweens.push(this.tweens.add({ targets: fl ? [p, fl] : p, x: `+=${dir * (W + 200)}`, duration: Phaser.Math.Between(4000, 6000), repeat: -1 }));
+    g.fillStyle(0xe8dcc8).fillRect(0, 0, W, 170);                                  // palazzi di fronte
+    g.fillStyle(0xc4b59c); for (let x = 14; x < W; x += 46) g.fillRect(x, 40, 24, 36).fillRect(x, 100, 24, 36);
+    g.fillStyle(0x8a8a96).fillRect(0, 160, W, 12);                                 // marciapiede di fronte
+    g.fillStyle(0x5a5a62).fillRect(0, 172, W, 96);                                 // la strada: da sinistra a destra
+    g.fillStyle(0x6e6a66); [196, 206, 234, 244].forEach(y => g.fillRect(0, y, W, 2));   // binari del tram
+    g.fillStyle(0xf4f1ea); for (let x = 6; x < W; x += 34) g.fillRect(x, 218, 18, 3);
+    g.fillStyle(0x9b958c).fillRect(0, 268, W, 70);                                 // marciapiede nostro
+    g.fillStyle(0x8c867d); for (let y = 280; y < 338; y += 12) g.fillRect(0, y, W, 1);
+    // gradini della Rinascente (in primo piano, scendono verso la strada)
+    for (let i = 0; i < 4; i++) { const y = 338 + i * 34; g.fillStyle(i % 2 ? 0xd8cbb4 : 0xe4d8c2).fillRect(0, y, W, 34); g.fillStyle(0xa89c88).fillRect(0, y, W, 3); }
+    // la porta da cui guardiamo: stipiti e architrave con il nome
+    g.fillStyle(0x1a1423).fillRect(0, 0, 14, H).fillRect(W - 14, 0, 14, H).fillRect(0, 0, W, 16);
+    C.add(txt(this, W / 2, 8, 'RINASCENTE', 7, '#f4f1ea'));
+    // la manifestazione che passa sulla strada, nei due sensi
+    for (let i = 0; i < 7; i++) {
+      const dir = i % 2 ? 1 : -1, y = 200 + (i % 3) * 18;
+      const p = this.add.image(dir > 0 ? -20 - i * 46 : W + 20 + i * 46, y, pick(['ul_manif1', 'ul_manif2', 'ul_manif3', 'ul_manif4', 'ul_maranza'])).setScale(1.6).setFlipX(dir < 0); C.add(p);
+      const fl = i % 2 ? this.add.image(p.x + 12, y - 22, 'ul_bandiera').setScale(1.4) : null; if (fl) C.add(fl);
+      this.bgTweens.push(this.tweens.add({ targets: fl ? [p, fl] : p, x: `+=${dir * (W + 260)}`, duration: Phaser.Math.Between(4200, 6200), repeat: -1 }));
     }
+    const bin = this.add.image(-30, 186, 'ul_bidone').setScale(1.6); C.add(bin);
+    this.bgTweens.push(this.tweens.add({ targets: bin, x: W + 40, angle: 720, duration: 1600, delay: 1200, repeat: -1, repeatDelay: 2600 }));
+    // il poliziotto, di fronte a noi, sul nostro marciapiede
+    this.cop = this.add.image(W / 2 + 20, 286, 'ul_poliziotto').setScale(3); C.add(this.cop);
+    // Antonio in cima ai gradini, di spalle, con le buste
+    this.antIntro = this.add.image(W / 2 - 30, 430, 'antonio_retro').setScale(4); C.add(this.antIntro);
+    this.antBag = this.add.image(W / 2 - 64, 452, 'ul_busta').setScale(3); C.add(this.antBag);
   }
 
   sparkle(C, x, y) {
@@ -570,17 +617,19 @@ export class MiniUniqlo extends Phaser.Scene {
     this.outT -= dt;
     if (this.outT > 0) return;
     this.outT = this.outBusy ? Phaser.Math.Between(180, 340) : Phaser.Math.Between(400, 700);
-    const r = Math.random(), dir = Math.random() < 0.5 ? 1 : -1, x0 = dir > 0 ? -20 : W + 20;
+    const wn = this.win, k = wn.h / 190;   // scala degli oggetti in base alla vetrata
+    const r = Math.random(), dir = Math.random() < 0.5 ? 1 : -1, x0 = dir > 0 ? wn.x - 30 : wn.x + wn.w + 30;
     if (r < 0.55) {   // gente che passa (alcuni con la bandiera)
-      const p = this.add.image(x0, Phaser.Math.Between(150, 220), pick(['ul_manif1', 'ul_manif2', 'ul_manif3', 'ul_manif4', 'ul_maranza'])).setScale(1.6).setFlipX(dir < 0);
+      const y = wn.y + wn.h * Phaser.Math.FloatBetween(0.62, 0.9);
+      const p = this.add.image(x0, y, pick(['ul_manif1', 'ul_manif2', 'ul_manif3', 'ul_manif4', 'ul_maranza'])).setScale(1.6 * k).setFlipX(dir < 0);
       o.add(p);
-      const fl = Math.random() < 0.45 ? this.add.image(p.x + 12, p.y - 20, 'ul_bandiera').setScale(1.4) : null; if (fl) o.add(fl);
-      this.tweens.add({ targets: fl ? [p, fl] : p, x: `+=${dir * (W + 60)}`, duration: Phaser.Math.Between(1800, 3600), onComplete: () => { p.destroy(); fl?.destroy(); } });
+      const fl = Math.random() < 0.45 ? this.add.image(p.x + 12 * k, y - 20 * k, 'ul_bandiera').setScale(1.4 * k) : null; if (fl) o.add(fl);
+      this.tweens.add({ targets: fl ? [p, fl] : p, x: `+=${dir * (wn.w + 80)}`, duration: Phaser.Math.Between(1800, 3600), onComplete: () => { p.destroy(); fl?.destroy(); } });
     } else if (r < 0.75) {   // bidone che vola
-      const b = this.add.image(x0, Phaser.Math.Between(80, 160), 'ul_bidone').setScale(1.8); o.add(b);
-      this.tweens.add({ targets: b, x: `+=${dir * (W + 60)}`, angle: dir * 720, duration: 1300, onComplete: () => b.destroy() });
+      const b = this.add.image(x0, wn.y + wn.h * Phaser.Math.FloatBetween(0.25, 0.6), 'ul_bidone').setScale(1.8 * k); o.add(b);
+      this.tweens.add({ targets: b, x: `+=${dir * (wn.w + 80)}`, angle: dir * 720, duration: 1300, onComplete: () => b.destroy() });
     } else {   // lampeggianti blu della polizia
-      const l = this.add.rectangle(Phaser.Math.Between(40, W - 40), 70, W - 36, 120, 0x3a6aff, 0.25); o.add(l);
+      const l = this.add.rectangle(wn.x + wn.w / 2, wn.y + wn.h / 2, wn.w, wn.h, 0x3a6aff, 0.22); o.add(l);
       this.tweens.add({ targets: l, alpha: 0, duration: 260, yoyo: true, repeat: 1, onComplete: () => l.destroy() });
     }
   }
@@ -633,11 +682,11 @@ export class MiniUniqlo extends Phaser.Scene {
     g.add(txt(this, W / 2, y, 'TRASCINA IL DITO:\nANTONIO TI SEGUE', 7, '#bfe3f0')); y += 32;
     [['ul_bidone', 1.6], ['ul_molotov', 2], ['ul_transenna', 0.7]].forEach(([k, s], i) => g.add(this.add.image(W / 2 + (i - 1) * 40, y, k).setScale(s))); y += 24;
     g.add(txt(this, W / 2, y, 'SCHIVA IL CAOS: SE COLPISCE\nTE O LUI, PERDE UN ACQUISTO', 7, '#ff6b5b')); y += 32;
-    ITEMS.forEach((it, i) => g.add(fit(this.add.image(W / 2 + (i - 2) * 34, y, it.tex), 24))); y += 24;
-    g.add(txt(this, W / 2, y, 'RIPRENDI QUELLI CHE CADONO:\nPASSACI SOPRA', 7, '#8bd650')); y += 46;
+    ITEMS.forEach((it, i) => g.add(fit(this.add.image(W / 2 + (i - 3.5) * 28, y, it.tex), 20))); y += 22;
+    g.add(txt(this, W / 2, y, 'ALCUNI LI HA PERSI PER STRADA,\nALTRI LI LANCIA: PASSACI SOPRA', 7, '#8bd650')); y += 46;
     g.add(this.add.image(W / 2 - 10, y, 'ul_manif1').setScale(1.2)); g.add(this.add.image(W / 2 + 4, y - 10, 'ul_bandiera').setScale(1)); y += 28;
     g.add(txt(this, W / 2, y, 'LONTANO DAI MANIFESTANTI: CON LA\nPAURA GLI CADE TUTTO DI MANO!', 7, '#ff9ecb')); y += 32;
-    g.add(txt(this, W / 2, y, 'SALVA ALMENO ' + U.winItems + ' ACQUISTI SU 5', 7, '#f4d03f')); y += 26;
+    g.add(txt(this, W / 2, y, 'SALVA ALMENO ' + U.winItems + ' ACQUISTI SU ' + ITEMS.length, 7, '#f4d03f')); y += 26;
     const go = txt(this, W / 2, y, 'TOCCA PER PARTIRE', 8, '#f08a24');
     g.add(go); this.tweens.add({ targets: go, alpha: 0.2, duration: 450, yoyo: true, repeat: -1 });
     this.rulesBox = g;
@@ -668,7 +717,7 @@ export class MiniUniqlo extends Phaser.Scene {
     txt(this, W / 2, 12, 'OPERAZIONE UNIQLO', 8, '#f4d03f').setDepth(21);
     this.add.rectangle(W / 2, 48, W, 48, 0x1a1423, 0.6).setDepth(20);
     this.itemIcons = ITEMS.map((it, i) => {
-      return fit(this.add.image(20 + i * 30, 36, it.tex).setDepth(21), 22);
+      return fit(this.add.image(16 + i * 27, 36, it.tex).setDepth(21), 20);
     });
     this.itemX = this.add.graphics().setDepth(22);
     txt(this, 8, 60, 'LIVELLO CENTRO SOCIALE', 7, '#ff9ecb', 0).setOrigin(0, 0.5).setDepth(21);
@@ -973,7 +1022,7 @@ export class MiniUniqlo extends Phaser.Scene {
 
   recover(d) {
     d.state = 'back'; sfx.coin();
-    this.floatTxt(d.x, d.y - 10, 'PRESO!', '#8bd650');
+    this.floatTxt(d.x, d.y - 10, d.road ? 'TROVATO!' : 'PRESO!', '#8bd650'); this.tweens.killTweensOf(d.img);
     this.tweens.add({ targets: d, x: { getEnd: () => this.ant.x }, y: { getEnd: () => this.ant.y - 10 }, duration: 260, onComplete: () => {
       d.state = 'gone'; d.img.destroy();
       if (!this.held.includes(d.key)) this.held.push(d.key);
@@ -981,7 +1030,7 @@ export class MiniUniqlo extends Phaser.Scene {
   }
 
   loseItem(d) {
-    d.state = 'lost'; this.lost.push(d.key); sfx.miss();
+    d.state = 'lost'; this.lost.push(d.key); sfx.miss(); this.tweens.killTweensOf(d.img);
     this.floatTxt(d.x, d.y - 10, 'PERSO!', '#ff6b5b');
     this.tweens.add({ targets: d.img, alpha: 0, y: d.y + 30, duration: 500, onComplete: () => { d.state = 'gone'; d.img.destroy(); } });
   }
@@ -1024,9 +1073,10 @@ export class MiniUniqlo extends Phaser.Scene {
       const im = this.itemIcons[i];
       if (this.lost.includes(it.key)) {
         im.setTint(0x3a3346).setAlpha(0.7);
-        this.itemX.lineStyle(2, 0xff6b5b).lineBetween(im.x - 9, 27, im.x + 9, 45).lineBetween(im.x + 9, 27, im.x - 9, 45);
+        this.itemX.lineStyle(2, 0xff6b5b).lineBetween(im.x - 8, 28, im.x + 8, 44).lineBetween(im.x + 8, 28, im.x - 8, 44);
       } else if (this.held.includes(it.key)) im.clearTint().setAlpha(1);
-      else im.clearTint().setAlpha(Math.floor(this.playT / 200) % 2 ? 1 : 0.3);
+      else if (this.drops.some(d => d.key === it.key)) im.clearTint().setAlpha(Math.floor(this.playT / 200) % 2 ? 1 : 0.3);   // per terra: lampeggia
+      else im.setTint(0x3a3346).setAlpha(0.6);   // ancora da trovare per strada
     });
   }
 
@@ -1065,6 +1115,19 @@ export class MiniUniqlo extends Phaser.Scene {
     this.say('antonio', 'UPS!', 1000);
     const d = this.dropItem('busta');
     if (d) this.hint = { d, t: txt(this, d.x, d.y - 30, 'RIPRENDILA!', 7, '#8bd650').setDepth(27) };
+  }
+
+  // acquisti persi da Antonio scappando: sono per terra, davanti, e luccicano
+  ev_road1() { this.roadItem(); }
+  ev_road2() { this.roadItem(); }
+  ev_road3() { this.roadItem(); }
+  roadItem() {
+    const it = ITEMS.find(i => i.road && !this.held.includes(i.key) && !this.lost.includes(i.key) && !this.drops.some(d => d.key === i.key));
+    if (!it || this.ending) return;
+    const img = fit(this.add.image(0, 0, it.tex).setDepth(3.5), 24);
+    const d = { key: it.key, img, x: Phaser.Math.Between(50, W - 50), y: 86, state: 'ground', road: true };
+    this.drops.push(d);
+    this.tweens.add({ targets: img, scale: img.scale * 1.25, duration: 300, yoyo: true, repeat: -1 });   // luccica
   }
 
   // Lollo e le AirPods, prima apparizione: chiede a un poliziotto impegnato
@@ -1271,8 +1334,8 @@ export class MiniUniqlo extends Phaser.Scene {
     // Antonio prende una polo, controlla il prezzo... "Sto da Dio!"
     const polo = this.add.image(212, 171, 'ul_polo').setScale(2); C.add(polo);
     this.time.delayedCall(900, () => this.tweens.add({ targets: polo, x: 160, y: 318, duration: 500, ease: 'Sine.inOut' }));
-    this.time.delayedCall(1500, () => { const tag = txt(this, 160, 296, '19,90', 7, '#1a1423'); C.add(tag); this.tweens.add({ targets: tag, y: 288, duration: 200 }); this.tweens.add({ targets: tag, alpha: 0, delay: 1100, duration: 300 }); });
-    this.time.delayedCall(2300, () => { const t = txt(this, 180, 262, L.fine, 9, '#1a1423'); C.add(t); this.tweens.add({ targets: t, y: 236, duration: 380, ease: 'Back.out' }); });
+    this.time.delayedCall(1500, () => { const tag = txt(this, 160, 296, '19,90', 7, '#ffffff'); C.add(tag); this.tweens.add({ targets: tag, y: 288, duration: 200 }); this.tweens.add({ targets: tag, alpha: 0, delay: 1100, duration: 300 }); });
+    this.time.delayedCall(2300, () => { const t = txt(this, 180, 262, L.fine, 10, '#f4d03f'); C.add(t); this.tweens.add({ targets: t, y: 236, duration: 380, ease: 'Back.out' }); });
     // se hai vinto: gli occhiali da sole passano ad Aurelio
     if (win) this.time.delayedCall(3600, () => {
       const gl = this.add.image(ant.x, ant.y - 30, 'ul_occhiali_aur').setScale(3); C.add(gl);
@@ -1293,7 +1356,7 @@ export class MiniUniqlo extends Phaser.Scene {
     g.add(txt(this, W / 2, y, win ? 'MISSIONE COMPLETATA' : 'SHOPPING DIMEZZATO', 9, win ? '#8bd650' : '#ff6b5b')); y += 30;
     const rows = [
       ['SHOPPING DI ANTONIO: ' + (win ? 'SALVATO' : 'A META\''), '#ffffff'],
-      ['ACQUISTI SALVATI: ' + saved + '/5', '#ffffff'],
+      ['ACQUISTI SALVATI: ' + saved + '/' + ITEMS.length, '#ffffff'],
       ['LIVELLO CENTRO SOCIALE: 0%', '#ffffff'],
       ['SVOLTE A SINISTRA: 0', '#ffffff'],
       ['AIRPODS DI LOLLO: 0', '#ff6b5b']

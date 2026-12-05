@@ -463,7 +463,7 @@ export const HASHIMURI = {
 export const UNIQLO = {
   appearAfterMs: 6000,   // nel livello: dopo il ritorno dal 3° amico
   points: 300,           // vinto
-  winItems: 3,           // acquisti da salvare (su 5) per vincere
+  winItems: 5,           // acquisti da salvare (su 8: 5 in mano ad Antonio + 3 persi per strada) per vincere
   corteo: {              // invasione del livello (ms dall'inizio dell'evento)
     soundAt: 0, walkersAt: 1200, flagsAt: 3000, denseAt: 4500,
     slowFrom: 2500, stopAt: 7000,      // Aurelio rallenta fino a fermarsi
@@ -480,7 +480,7 @@ export const UNIQLO = {
   // a metà barra (tremble) gli scivola un acquisto, al 100% ne lancia due; per tremare di nuovo deve scendere sotto rearm
   meter: { near: 52, rate: 34, decay: 8, tremble: 50, rearm: 35, panicDrop: 40, ragazza: 45, tocco: 30, silvio: -60 },
   // copione (ms di "storia": durante le gag il tempo rallenta)
-  script: { tutorial: 1500, lollo1: 10000, ragazza: 16000, tocco: 25000, lollo2: 31500, silvio: 37500, bidone: 43500, lollo3: 50000, fine: 56000 },
+  script: { tutorial: 1500, road1: 6000, road2: 21000, road3: 39500, lollo1: 10000, ragazza: 16000, tocco: 25000, lollo2: 31500, silvio: 37500, bidone: 43500, lollo3: 50000, fine: 56000 },
   lines: {
     sgradevole: 'SGRADEVOLE.',
     poliziotto: 'SIGNORE,\nVADA A SINISTRA!',

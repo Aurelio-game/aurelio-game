@@ -161,7 +161,7 @@ const CASES = {
   } },
   uniqlo: { scene: 'MiniUniqlo', play: ['play'], field: 'playT', ends: {
     'vinto (acquisti salvati)': async () => { await waitPhase('MiniUniqlo', ['play']); await sleep(800); await ev(() => { const s = window.game.scene.getScene('MiniUniqlo'); s.lost = ['busta']; s.held = s.held.filter(k => k !== 'busta'); s.T = 55990; }); },
-    'perso (3 acquisti persi)': async () => { await waitPhase('MiniUniqlo', ['play']); await sleep(800); await ev(() => { const s = window.game.scene.getScene('MiniUniqlo'); s.lost = ['busta', 'profumo', 'costume']; s.held = ['occhiali', 'portafoglio']; s.T = 55990; }); },
+    'perso (4 acquisti persi)': async () => { await waitPhase('MiniUniqlo', ['play']); await sleep(800); await ev(() => { const s = window.game.scene.getScene('MiniUniqlo'); s.lost = ['busta', 'profumo', 'costume', 'orologio']; s.held = ['occhiali', 'portafoglio']; s.T = 55990; }); },
   }, leave: async () => {
     if (!await waitPhase('MiniUniqlo', ['result'], 20000)) return 'NON arriva al risultato (phase=' + await ev(() => window.game.scene.getScene('MiniUniqlo').phase) + ')';
     const win = await ev(() => window.game.scene.getScene('MiniUniqlo').win_);
