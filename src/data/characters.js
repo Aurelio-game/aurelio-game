@@ -476,7 +476,7 @@ export const UNIQLO = {
   scroll: 105,           // velocità della strada (px/s)
   pace: [1, 1, 1.18, 1.38],   // la strada accelera nelle tre fasi (0-20 s, 20-40 s, dopo 40 s di copione)
   squeeze: 0.45,         // dalla 2a fase: probabilità che un gruppo arrivi con le transenne dall'altro lato (strada stretta)
-  thief: { delay: 250, roadDelay: 700, margin: 14 },   // il maranza arriva sull'acquisto quando è a 'margin' px sopra Aurelio   // maranza ladri: partono dal bordo verso l'acquisto per terra
+  maranzaFermi: 0.45,   // quota degli ostacoli a terra che sono maranza fermi in mezzo alla strada
   distract: { reach: 34, maxMs: 3200 },   // Antonio davanti alla vetrina: vai a prenderlo entro ~3 s
   aurY: 300, antY: 354,  // Aurelio davanti, Antonio un passo dietro
   aurSpeed: 260,
@@ -508,7 +508,6 @@ export const UNIQLO = {
     affare: 'GUARDA CHE\nAFFARE!',
     andiamo: 'ANTONIO,\nANDIAMO!',     // prov.
     aspetta: 'ASPETTAMI!',             // prov.
-    rubato: ['SGRADEVOLE!', 'BRUTTO GESTO', 'LORDI'],   // quando un maranza gli ruba un acquisto
     abbraccio: 'ABBRACCIO!'           // prov.
   }
 };
