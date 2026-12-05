@@ -477,7 +477,8 @@ export const UNIQLO = {
   followDelayMs: 380,    // Antonio segue Aurelio con un po' di ritardo
   antSpeed: 210,
   // livello centro sociale (0-100): sale SOLO con i manifestanti innocui, non con il caos vero
-  meter: { near: 52, rate: 34, decay: 8, panicDrop: 50, ragazza: 45, tocco: 30, silvio: -60 },
+  // a metà barra (tremble) gli scivola un acquisto, al 100% ne lancia due; per tremare di nuovo deve scendere sotto rearm
+  meter: { near: 52, rate: 34, decay: 8, tremble: 50, rearm: 35, panicDrop: 40, ragazza: 45, tocco: 30, silvio: -60 },
   // copione (ms di "storia": durante le gag il tempo rallenta)
   script: { tutorial: 1500, lollo1: 10000, ragazza: 16000, tocco: 25000, lollo2: 31500, silvio: 37500, bidone: 43500, lollo3: 50000, fine: 56000 },
   lines: {
