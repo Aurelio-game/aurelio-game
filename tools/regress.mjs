@@ -168,7 +168,7 @@ const CASES = {
     const r = await leaveResult('MiniUniqlo'); if (r) return r;
     const L = await ev(() => { const l = window.game.scene.getScene('Level'); return { u: l.uniqlo, cool: l.cool, corteo: !!l.corteo, beaten: l.beaten.length, lives: l.lives }; });
     if (L.u !== 'done' || L.corteo) return 'ritorno sbagliato (' + JSON.stringify(L) + ')';
-    if (L.cool !== win) return 'occhiali sbagliati (vinto=' + win + ', occhiali=' + L.cool + ')';
+    if (!!L.cool !== win) return 'occhiali sbagliati (vinto=' + win + ', occhiali=' + L.cool + ')';
     if (L.beaten || L.lives !== 3) return 'Uniqlo non deve cambiare amici battuti né vite (' + JSON.stringify(L) + ')';
     return null;
   } },

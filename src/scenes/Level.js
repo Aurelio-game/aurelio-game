@@ -564,8 +564,10 @@ export class Level extends Phaser.Scene {
       this.uniqlo = 'done';
       this.endCorteo();
       if (res.win) {
-        this.cool = true; this.addBonus(UNIQLO.points); sfx.boost();
-        this.floatText(p.x, p.y - 50, 'OCCHIALI DA SOLE!', '#f4d03f');
+        const tier = res.tier || 1;
+        this.cool = tier >= 2 ? 'oro' : true; this.addBonus(UNIQLO.tierPoints[tier - 1]); sfx.boost();
+        this.coolImg.setTexture(tier >= 2 ? 'ul_occhiali_oro' : 'ul_occhiali_aur');
+        this.floatText(p.x, p.y - 50, tier === 3 ? 'ABBRACCIO DI ANTONIO!' : tier === 2 ? "OCCHIALI D'ORO!" : 'OCCHIALI DA SOLE!', '#f4d03f');
       } else this.floatText(p.x, p.y - 50, "IL CORTEO E' PASSATO", '#c8b49a');
       return;
     }

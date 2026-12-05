@@ -228,6 +228,11 @@ const PX = {
     'KKKKKKKKKK',
     'KGKK..KGKK'
   ],
+  // occhiali d'oro (7 acquisti su 8 o più)
+  ul_occhiali_oro: [
+    'NNNNNNNNNN',
+    'NKZN..NKZN'
+  ],
   // cuffie di Antonio (stessa misura di antonio_fianchi, si sovrappongono)
   ul_cuffie: [
     '....rrrrrrrrrr....',
@@ -359,7 +364,7 @@ export class MiniUniqlo extends Phaser.Scene {
     makeUniqloTex(this);
     // ---- stato (tutto azzerato a ogni avvio) ----
     this.phase = 'intro'; this.canStart = false; this.canLeave = false; this.win_ = false;
-    this.T = 0; this.playT = 0; this.spd = 1; this.spdTarget = 1;
+    this.T = 0; this.playT = 0; this.spd = 1; this.spdTarget = 1; this.pace = 1; this.thieves = []; this.distract = null; this.distractN = 0;
     this.gag = 0; this.ending = false; this.inputOn = true;
     this.targetX = null; this.stun = 0; this.hurtAnt = 0;
     this.meter = 0; this.fearArmed = true; this.panicCd = 0; this.lineCd = 0; this.chantCd = 0; this.portraitKey = '';
@@ -679,20 +684,21 @@ export class MiniUniqlo extends Phaser.Scene {
     this.tweens.killTweensOf([this.aurImg, this.antImg]);
     this.aurImg.setAlpha(1); this.hudObjs.forEach(o => this.tweens.add({ targets: o, alpha: o === this.fingerHint ? 0 : 1, duration: 300 }));
     const g = this.add.container(0, 0).setDepth(40);
-    const cy = H / 2, hh = 404;
+    const cy = H / 2, hh = 428;
     g.add(this.add.rectangle(W / 2, cy, W - 20, hh, 0x1a1423, 0.95).setStrokeStyle(3, 0xf4d03f));
     let y = cy - hh / 2 + 20;
     g.add(txt(this, W / 2, y, 'OPERAZIONE UNIQLO', 11, '#f4d03f')); y += 22;
-    g.add(txt(this, W / 2, y, 'PORTA ANTONIO DA UNIQLO', 7, '#ffffff')); y += 26;
+    g.add(txt(this, W / 2, y, 'PORTA ANTONIO DA UNIQLO', 7, '#ffffff')); y += 22;
     g.add(this.add.image(W / 2 - 18, y, 'aurelio').setScale(1.2)); g.add(this.add.image(W / 2 + 14, y + 6, 'antonio_fianchi').setScale(1.2)); y += 30;
     g.add(txt(this, W / 2, y, 'TRASCINA IL DITO:\nANTONIO TI SEGUE', 7, '#bfe3f0')); y += 32;
     [['ul_bidone', 1.6], ['ul_molotov', 2], ['ul_transenna', 0.7]].forEach(([k, s], i) => g.add(this.add.image(W / 2 + (i - 1) * 40, y, k).setScale(s))); y += 24;
     g.add(txt(this, W / 2, y, 'SCHIVA IL CAOS: SE COLPISCE\nTE O LUI, PERDE UN ACQUISTO', 7, '#ff6b5b')); y += 32;
     ITEMS.forEach((it, i) => g.add(fit(this.add.image(W / 2 + (i - 3.5) * 28, y, it.tex), 20))); y += 22;
-    g.add(txt(this, W / 2, y, 'ALCUNI LI HA PERSI PER STRADA,\nALTRI LI LANCIA: PASSACI SOPRA', 7, '#8bd650')); y += 46;
+    g.add(txt(this, W / 2, y, 'PASSACI SOPRA PER RIPRENDERLI,\nPRIMA CHE LI RUBI UN MARANZA!', 7, '#8bd650')); y += 38;
     g.add(this.add.image(W / 2 - 10, y, 'ul_manif1').setScale(1.2)); g.add(this.add.image(W / 2 + 4, y - 10, 'ul_bandiera').setScale(1)); y += 28;
-    g.add(txt(this, W / 2, y, 'LONTANO DAI MANIFESTANTI: CON LA\nPAURA GLI CADE TUTTO DI MANO!', 7, '#ff9ecb')); y += 32;
-    g.add(txt(this, W / 2, y, 'SALVA ALMENO ' + U.winItems + ' ACQUISTI SU ' + ITEMS.length, 7, '#f4d03f')); y += 26;
+    g.add(txt(this, W / 2, y, 'LONTANO DAI MANIFESTANTI: CON LA\nPAURA GLI CADE TUTTO DI MANO!', 7, '#ff9ecb')); y += 30;
+    g.add(txt(this, W / 2, y, 'SE SI FERMA A UNA VETRINA,\nVAI A RIPRENDERLO!', 7, '#bfe3f0')); y += 30;
+    g.add(txt(this, W / 2, y, U.tiers[0] + ' ACQUISTI = OCCHIALI DA SOLE\n' + U.tiers[1] + " = D'ORO, " + U.tiers[2] + ' = SORPRESA', 7, '#f4d03f')); y += 28;
     const go = txt(this, W / 2, y, 'TOCCA PER PARTIRE', 8, '#f08a24');
     g.add(go); this.tweens.add({ targets: go, alpha: 0.2, duration: 450, yoyo: true, repeat: -1 });
     this.rulesBox = g;
@@ -757,7 +763,8 @@ export class MiniUniqlo extends Phaser.Scene {
     if (this.phase !== 'play' && this.phase !== 'fine') return;
     this.playT += dt;
     this.spd += (this.spdTarget - this.spd) * Math.min(1, dt / 250);
-    const sc = U.scroll * this.spd, gdy = sc * dt / 1000;
+    this.pace += (U.pace[this.lvl()] - this.pace) * Math.min(1, dt / 1500);   // la strada accelera fase dopo fase
+    const sc = U.scroll * this.spd * this.pace, gdy = sc * dt / 1000;
     this.bg.tilePositionY -= gdy;
     if (this.phase === 'play') {
       this.T += dt * this.spd;
@@ -769,6 +776,8 @@ export class MiniUniqlo extends Phaser.Scene {
     this.updateNpcs(dt, gdy);
     this.updateThreats(dt, gdy);
     this.updateDrops(dt, gdy);
+    this.updateThieves(dt, gdy);
+    this.updateDistract(dt, gdy);
     for (const pr of this.props) { if (pr.ground) pr.y += gdy; pr.img.setPosition(pr.x, pr.y); pr.update?.(dt); }
     this.props = this.props.filter(pr => { if (pr.y > H + 60 || pr.dead) { pr.img.destroy(); pr.extra?.forEach(e => e.destroy()); return false; } return true; });
     if (this.phase === 'play') this.updateMeter(dt);
@@ -778,18 +787,22 @@ export class MiniUniqlo extends Phaser.Scene {
   }
 
   // ---------- comparsa: caos vero e manifestanti innocui ----------
+  lvl() { const T = this.T; return T < 4000 ? 0 : T < 20000 ? 1 : T < 40000 ? 2 : 3; }
   spawnLogic(dt) {
     if (this.gag || this.ending) return;
-    const T = this.T, lvl = T < 4000 ? 0 : T < 20000 ? 1 : T < 46000 ? 2 : 3;
-    const every = { bin: [0, 2600, 2100, 1300], group: [0, 3800, 3300, 2900], barrier: [0, 0, 5200, 4200], molotov: [0, 0, 6200, 3600] };
+    const T = this.T, lvl = this.lvl();
+    const every = { bin: [0, 2400, 1800, 1150], group: [0, 3400, 2900, 2500], barrier: [0, 0, 4600, 3600], molotov: [0, 0, 5600, 3200] };
     for (const k of Object.keys(this.timers)) {
       const e = every[k][lvl]; if (!e) continue;
       if (k === 'molotov' && T < 22000) continue;
       this.timers[k] -= dt * this.spd;
       if (this.timers[k] > 0) continue;
       this.timers[k] = e * Phaser.Math.FloatBetween(0.8, 1.2);
-      if (k === 'bin') this.spawnBin();
-      else if (k === 'group') this.spawnGroup();
+      if (k === 'bin') {   // nell'ultima fase i bidoni arrivano a coppie
+        const b = this.spawnBin();
+        if (lvl === 3) this.spawnBin(Phaser.Math.Clamp(b.x + (b.x < W / 2 ? 1 : -1) * Phaser.Math.Between(80, 120), 30, W - 30));
+      }
+      else if (k === 'group') { if (lvl >= 2 && Math.random() < U.squeeze) this.spawnSqueeze(); else this.spawnGroup(); }
       else if (k === 'barrier') this.spawnBarrier();
       else this.spawnMolotov();
     }
@@ -797,7 +810,7 @@ export class MiniUniqlo extends Phaser.Scene {
 
   spawnBin(x, scripted) {
     const img = this.add.image(0, 0, 'ul_bidone').setScale(1.8).setDepth(7);
-    const b = { type: 'bidone', img, x: x ?? Phaser.Math.Between(40, W - 40), y: -24, vx: scripted ? 0 : Phaser.Math.Between(-25, 25), vy: scripted ? 240 : Phaser.Math.Between(60, 110), spin: Phaser.Math.Between(-300, 300), r: 12, scripted };
+    const b = { type: 'bidone', img, x: x ?? Phaser.Math.Between(40, W - 40), y: -24, vx: scripted ? 0 : Phaser.Math.Between(-25, 25), vy: scripted ? 240 : Phaser.Math.Between(60, 110) * this.pace, spin: Phaser.Math.Between(-300, 300), r: 12, scripted };
     this.threats.push(b); return b;
   }
   spawnBarrier() {
@@ -830,9 +843,21 @@ export class MiniUniqlo extends Phaser.Scene {
       this.tweens.add({ targets: pr, x: left ? -30 : W + 30, delay: 300, duration: 700, onComplete: () => { pr.dead = true; } });
     });
   }
+  // strada stretta: da un lato un gruppo di manifestanti, dall'altro un cantiere di transenne.
+  // L'unico passaggio è accanto al gruppo: o rischi la paura o rischi le transenne.
+  spawnSqueeze() {
+    const left = Math.random() < 0.5;
+    this.spawnGroup(left ? Phaser.Math.Between(48, 64) : Phaser.Math.Between(W - 64, W - 48), 3);
+    const x0 = left ? W - 30 : 30, dir = left ? -1 : 1;
+    for (let i = 0; i < 2; i++) {
+      const img = this.add.image(0, 0, 'ul_transenna').setScale(1.3).setDepth(3);
+      const hw = img.displayWidth / 2, hh = img.displayHeight / 2;
+      this.threats.push({ type: 'transenna', img, x: x0 + dir * i * (hw * 2 - 6), y: -28, vx: 0, vy: 0, ground: true, hw, hh });
+    }
+  }
   // gruppetto di manifestanti innocui (uno con la bandiera, a volte un cartello)
-  spawnGroup() {
-    const cx = Phaser.Math.Between(50, W - 50), n = Phaser.Math.Between(2, 3);
+  spawnGroup(at, size) {
+    const cx = at ?? Phaser.Math.Between(50, W - 50), n = size ?? Phaser.Math.Between(2, 3);
     for (let i = 0; i < n; i++) {
       const x = Phaser.Math.Clamp(cx + (i - (n - 1) / 2) * 26 + Phaser.Math.Between(-4, 4), 24, W - 24);
       this.addNpc(pick(['ul_manif1', 'ul_manif2', 'ul_manif3', 'ul_manif4']), x, -30 - Phaser.Math.Between(0, 16), { flag: i === 0, sign: i === 1 && Math.random() < 0.5, vx: 0 });
@@ -851,7 +876,7 @@ export class MiniUniqlo extends Phaser.Scene {
     const a = this.aur;
     if (this.stun > 0) this.stun -= dt;
     else if (this.inputOn) {
-      const step = U.aurSpeed * dt / 1000;
+      const step = U.aurSpeed * Math.max(1, this.pace) * dt / 1000;
       if (this.keys?.left.isDown) a.x -= step;
       else if (this.keys?.right.isDown) a.x += step;
       else if (this.targetX !== null) { const dx = this.targetX - a.x; a.x += Math.sign(dx) * Math.min(Math.abs(dx), step); }
@@ -899,7 +924,7 @@ export class MiniUniqlo extends Phaser.Scene {
     const s = dt / 1000;
     for (const b of this.threats) {
       if (b.ground) b.y += gdy;
-      else { b.x += b.vx * s; b.y += (b.vy + (b.bounced ? 0 : U.scroll * this.spd)) * s; b.img.angle += b.spin * s; if (b.bounced) b.vy += 600 * s; }
+      else { b.x += b.vx * s; b.y += (b.vy + (b.bounced ? 0 : U.scroll * this.spd * this.pace)) * s; b.img.angle += b.spin * s; if (b.bounced) b.vy += 600 * s; }
       b.img.setPosition(b.x, b.y);
       if (b.y > H + 40 || b.x < -50 || b.x > W + 50) { b.dead = true; continue; }
       if (b.bounced || b.hit || this.phase !== 'play') continue;
@@ -1004,7 +1029,7 @@ export class MiniUniqlo extends Phaser.Scene {
       const k = tw.getValue();
       d.x = sx + (tx - sx) * k; d.y = sy + (ty - sy) * k - Math.sin(k * Math.PI) * 70;
       img.setAngle(k * 720);
-    }, onComplete: () => { if (d.state === 'fly') { d.state = 'ground'; img.setAngle(0); } } });
+    }, onComplete: () => { if (d.state === 'fly') { d.state = 'ground'; img.setAngle(0); if (!d.safe) this.time.delayedCall(U.thief.delay, () => this.sendThief(d)); } } });
     return d;
   }
 
@@ -1120,6 +1145,7 @@ export class MiniUniqlo extends Phaser.Scene {
   ev_tutorial() {
     this.say('antonio', 'UPS!', 1000);
     const d = this.dropItem('busta');
+    if (d) d.safe = true;   // la prima busta (tutorial) non la ruba nessuno
     if (d) this.hint = { d, t: txt(this, d.x, d.y - 30, 'RIPRENDILA!', 7, '#8bd650').setDepth(27) };
   }
 
@@ -1134,6 +1160,95 @@ export class MiniUniqlo extends Phaser.Scene {
     const d = { key: it.key, img, x: Phaser.Math.Between(50, W - 50), y: 86, state: 'ground', road: true };
     this.drops.push(d);
     this.tweens.add({ targets: img, scale: img.scale * 1.25, duration: 300, yoyo: true, repeat: -1 });   // luccica
+    this.time.delayedCall(U.thief.roadDelay, () => this.sendThief(d));   // anche quelli per strada fanno gola
+  }
+
+  // ---------- maranza ladri: un acquisto per terra attira un maranza dal bordo, chi arriva prima se lo prende ----------
+  sendThief(d) {
+    if (this.ending || this.phase !== 'play' || d.state !== 'ground' || d.thief) return;
+    const left = d.x < W / 2, x = left ? -16 : W + 16;
+    const img = this.add.image(x, d.y, 'ul_maranza').setScale(1.8).setDepth(4.2).setFlipX(!left);
+    const mark = txt(this, x, d.y - 26, '!', 9, '#ff6b5b').setDepth(9);
+    // arriva sull'acquisto poco prima che passi sotto Aurelio: chi è già lì lo prende, chi esita se lo vede rubare
+    // (avanza insieme alla strada: se la strada rallenta, rallenta anche lui)
+    const t = { img, mark, x, y: d.y, x0: x, y0: d.y, y1: Math.max(d.y + 40, this.aur.y - U.thief.margin), d, state: 'run' };
+    d.thief = t; this.thieves.push(t);
+    sfx.tone([392, 523], 0.05, 'square', 0.04);
+  }
+  updateThieves(dt, gdy) {
+    const s = dt / 1000;
+    for (const t of this.thieves) {
+      if (t.state !== 'run') t.y += gdy;
+      if (t.state === 'run') {
+        const d = t.d;
+        if (d.state !== 'ground' || this.ending) {   // l'ha ripreso Aurelio (o è finita): se ne va
+          t.state = 'away'; t.dir = t.x < W / 2 ? -1 : 1;
+          if (d.state === 'back') this.floatTxt(t.x, t.y - 30, 'TSK!', '#c8b49a');
+        } else {
+          const k = Phaser.Math.Clamp((d.y - t.y0) / (t.y1 - t.y0), 0, 1);
+          t.x = t.x0 + (d.x - t.x0) * k; t.y = d.y;
+          if (k >= 1) {   // arrivato prima lui: rubato
+            d.state = 'stolen'; this.lost.push(d.key); this.tweens.killTweensOf(d.img);
+            sfx.miss(); this.floatTxt(d.x, d.y - 12, 'RUBATO!', '#ff6b5b');
+            if (this.lineCd <= 0 && !this.bubbles.antonio) { this.lineCd = 2500; this.say('antonio', pick(U.lines.rubato), 1400); }
+            t.state = 'away'; t.dir = t.x0 < W / 2 ? -1 : 1; t.loot = d;
+          }
+        }
+      } else {
+        t.x += t.dir * 170 * s;
+        if (t.loot) { t.loot.x = t.x; t.loot.y = t.y - 18; }
+        if (t.x < -40 || t.x > W + 40 || t.y > H + 40) { t.dead = true; if (t.loot) t.loot.state = 'gone'; }
+      }
+      const bob = Math.abs(Math.sin(this.playT / 70 + t.x)) * 2;
+      t.img.setPosition(t.x, t.y - bob).setFlipX(t.state === 'run' ? t.d.x < t.x : t.dir < 0);
+      t.mark.setPosition(Phaser.Math.Clamp(t.x, 10, W - 10), t.y - 28).setVisible(t.state === 'run' && Math.floor(this.playT / 180) % 2 === 0);
+      if (t.loot && t.loot.img.active) t.loot.img.setPosition(t.loot.x, t.loot.y);
+    }
+    this.thieves = this.thieves.filter(t => { if (t.dead) { t.img.destroy(); t.mark.destroy(); t.loot?.img.destroy(); return false; } return true; });
+  }
+
+  // ---------- Antonio si distrae: si ferma davanti a una vetrina e resta indietro ----------
+  ev_distrai1() { this.startDistract(); }
+  ev_distrai2() { this.startDistract(); }
+  ev_distrai3() { this.startDistract(); }
+  startDistract() {
+    if (this.ending || this.distract || this.gag) return;
+    const left = this.aur.x > W / 2;   // la vetrina è dal lato opposto ad Aurelio: devi attraversare la strada
+    const vx = left ? 18 : W - 18, ax = left ? 50 : W - 50;
+    const g = this.add.graphics().setDepth(1.5);
+    g.fillStyle(0x1a1423).fillRect(-18, -34, 36, 60); g.fillStyle(0xbfe3f0).fillRect(-15, -31, 30, 54);
+    [[0xc0392b, -8, -20], [0xf4d03f, 6, -8], [0x2f4b7c, -6, 6]].forEach(([c, x, y]) => g.fillStyle(c).fillRect(x - 5, y - 5, 10, 10));
+    g.fillStyle(0xd4142a).fillRect(-18, -40, 36, 7);
+    const vet = { img: g, x: vx, y: this.ant.y, ground: true };
+    this.props.push(vet);
+    this.ant.hold = true;
+    this.distract = { t: 0, vet, first: this.distractN++ === 0 };
+    this.tweens.add({ targets: this.ant, x: ax, duration: 450, ease: 'Sine.out' });
+    this.say('antonio', U.lines.affare, 1600);
+    sfx.tone([523, 659, 784], 0.06, 'triangle', 0.05);
+    if (this.distract.first) this.distract.hint = txt(this, ax, this.ant.y - 50, 'VAI A PRENDERLO!', 7, '#8bd650').setDepth(27);
+  }
+  updateDistract(dt, gdy) {
+    const D = this.distract; if (!D) return;
+    D.t += dt;
+    if (!D.back) {
+      this.ant.y += gdy;   // lui è fermo, la strada va avanti: resta indietro
+      D.hint?.setPosition(Phaser.Math.Clamp(this.ant.x, 60, W - 60), this.ant.y - 50).setAlpha(Math.floor(this.playT / 250) % 2 ? 1 : 0.4);
+      if (this.ending) return this.endDistract(true);
+      if (D.t > 300 && Math.abs(this.aur.x - this.ant.x) < U.distract.reach) {   // Aurelio va a prenderlo
+        this.say('aurelio', U.lines.andiamo, 1200);
+        this.endDistract(false);
+      } else if (this.ant.y > H - 60 || D.t > U.distract.maxMs) {   // non sei andato: torna da solo, ma intanto ha perso qualcosa
+        this.say('antonio', U.lines.aspetta, 1300);
+        this.dropItem();
+        this.endDistract(false);
+      }
+    }
+  }
+  endDistract(now) {
+    const D = this.distract; if (!D) return;
+    D.back = true; D.hint?.destroy();
+    this.tweens.add({ targets: this.ant, y: U.antY, duration: now ? 1 : 600, ease: 'Sine.out', onComplete: () => { this.ant.hold = false; this.distract = null; } });
   }
 
   // Lollo e le AirPods, prima apparizione: chiede a un poliziotto impegnato
@@ -1265,6 +1380,7 @@ export class MiniUniqlo extends Phaser.Scene {
   // ================= ARRIVO DA UNIQLO =================
   ev_fine() {
     this.ending = true; this.spdTarget = 1;
+    this.endDistract(true);
     for (const b of this.threats) this.tweens.add({ targets: b.img, alpha: 0, duration: 300, onComplete: () => { b.dead = true; } });
     for (const f of this.fires) f.dead = true;
     for (const p of this.npcs) if (p.fear) p.vx = (p.x < W / 2 ? -1 : 1) * 80;
@@ -1310,8 +1426,9 @@ export class MiniUniqlo extends Phaser.Scene {
 
   // Dentro Uniqlo: silenzio, riparte il motivetto, Antonio torna tranquillo come se niente fosse.
   // Dalla vetrina si vede ancora Lollo che cerca le AirPods (e passa un ultimo bidone).
+  tier() { const n = ITEMS.length - this.lost.length; return n >= U.tiers[2] ? 3 : n >= U.tiers[1] ? 2 : n >= U.tiers[0] ? 1 : 0; }
   insideUniqlo() {
-    const win = ITEMS.length - this.lost.length >= U.winItems;
+    const tier = this.tier(), win = tier > 0;
     const C = this.add.container(0, 0).setDepth(45); this.inside = C;
     const g = this.add.graphics(); C.add(g);
     g.fillStyle(0xf7f7f4).fillRect(0, 0, W, H);
@@ -1344,22 +1461,30 @@ export class MiniUniqlo extends Phaser.Scene {
     this.time.delayedCall(2300, () => { const t = txt(this, 180, 262, L.fine, 10, '#f4d03f'); C.add(t); this.tweens.add({ targets: t, y: 236, duration: 380, ease: 'Back.out' }); });
     // se hai vinto: gli occhiali da sole passano ad Aurelio
     if (win) this.time.delayedCall(3600, () => {
-      const gl = this.add.image(ant.x, ant.y - 30, 'ul_occhiali_aur').setScale(3); C.add(gl);
+      const gl = this.add.image(ant.x, ant.y - 30, tier >= 2 ? 'ul_occhiali_oro' : 'ul_occhiali_aur').setScale(3); C.add(gl);
       this.tweens.add({ targets: gl, x: aur.x, y: aur.y - 12, duration: 550, ease: 'Sine.inOut', onComplete: () => { this.sparkle(C, aur.x + 14, aur.y - 20); sfx.boost(); } });
     });
-    this.time.delayedCall(win ? 5300 : 4200, () => { this.musicOff(); this.result(); });
+    // 8 su 8: Antonio abbraccia Aurelio
+    if (tier === 3) this.time.delayedCall(4400, () => {
+      this.tweens.add({ targets: ant, x: aur.x + 26, duration: 400, ease: 'Sine.out', onComplete: () => {
+        this.tweens.add({ targets: [ant, aur], scaleX: 3.3, scaleY: 2.8, duration: 160, yoyo: true, repeat: 2 });
+        const t = txt(this, (aur.x + ant.x) / 2, aur.y - 66, L.abbraccio, 9, '#ff9ecb'); C.add(t);
+        this.tweens.add({ targets: t, y: t.y - 14, duration: 400, ease: 'Back.out' }); sfx.win();
+      } });
+    });
+    this.time.delayedCall(tier === 3 ? 6600 : win ? 5300 : 4200, () => { this.musicOff(); this.result(); });
   }
 
   // ================= RIEPILOGO =================
   result() {
     const saved = ITEMS.length - this.lost.length;
-    const win = saved >= U.winItems;
-    this.phase = 'result'; this.canLeave = false; this.win_ = win;
+    const tier = this.tier(), win = tier > 0;
+    this.phase = 'result'; this.canLeave = false; this.win_ = win; this.tier_ = tier;
     const g = this.add.container(0, 0).setDepth(50);
     g.add(this.add.rectangle(W / 2, H / 2, W - 24, 330, 0x1a1423, 0.96).setStrokeStyle(3, win ? 0x3a8a3a : 0xc0392b));
     let y = H / 2 - 146;
     g.add(txt(this, W / 2, y, 'OPERAZIONE UNIQLO', 10, '#f4d03f')); y += 20;
-    g.add(txt(this, W / 2, y, win ? 'MISSIONE COMPLETATA' : 'SHOPPING DIMEZZATO', 9, win ? '#8bd650' : '#ff6b5b')); y += 30;
+    g.add(txt(this, W / 2, y, tier === 3 ? 'MISSIONE PERFETTA' : win ? 'MISSIONE COMPLETATA' : 'SHOPPING DIMEZZATO', 9, win ? '#8bd650' : '#ff6b5b')); y += 30;
     const rows = [
       ['SHOPPING DI ANTONIO: ' + (win ? 'SALVATO' : 'A META\''), '#ffffff'],
       ['ACQUISTI SALVATI: ' + saved + '/' + ITEMS.length, '#ffffff'],
@@ -1371,14 +1496,19 @@ export class MiniUniqlo extends Phaser.Scene {
     y += 14;
     const head = this.add.image(W / 2, y + 20, 'aurelio_testa').setScale(3); g.add(head);
     if (win) {
-      const gl = this.add.image(W / 2, y + 20 + 4, 'ul_occhiali_aur').setScale(3); g.add(gl);
-      y += 56;
-      g.add(txt(this, W / 2, y, this.lost.includes('occhiali') ? 'ANTONIO TI COMPRA\nGLI OCCHIALI DA SOLE!' : 'ANTONIO TI REGALA\nI SUOI OCCHIALI DA SOLE!', 7, '#f4d03f')); y += 26;
-      if (!this.standalone) g.add(txt(this, W / 2, y, '+' + U.points + ' PUNTI', 8, '#8bd650'));
+      const gl = this.add.image(W / 2, y + 20 + 4, tier >= 2 ? 'ul_occhiali_oro' : 'ul_occhiali_aur').setScale(3); g.add(gl);
+      y += 50;
+      const msg = tier === 3 ? "OCCHIALI D'ORO\nE ANTONIO TI ABBRACCIA!" : tier === 2 ? "ANTONIO TI REGALA\nGLI OCCHIALI D'ORO!"
+        : this.lost.includes('occhiali') ? 'ANTONIO TI COMPRA\nGLI OCCHIALI DA SOLE!' : 'ANTONIO TI REGALA\nI SUOI OCCHIALI DA SOLE!';
+      g.add(txt(this, W / 2, y, msg, 7, '#f4d03f')); y += 24;
+      if (!this.standalone) g.add(txt(this, W / 2, y, '+' + U.tierPoints[tier - 1] + ' PUNTI', 8, '#8bd650'));
+      y += 16;
     } else {
-      y += 56;
-      g.add(txt(this, W / 2, y, 'NIENTE OCCHIALI DA SOLE', 7, '#c8b49a'));
+      y += 50;
+      g.add(txt(this, W / 2, y, 'NIENTE OCCHIALI DA SOLE', 7, '#c8b49a')); y += 40;
     }
+    // il prossimo traguardo, per rigiocarlo meglio
+    if (tier < 3) g.add(txt(this, W / 2, y, (tier === 2 ? 'CON 8/8: SORPRESA' : tier === 1 ? "CON " + U.tiers[1] + "/8: OCCHIALI D'ORO" : 'CON ' + U.tiers[0] + '/8: OCCHIALI DA SOLE'), 7, '#bfe3f0'));
     const go = txt(this, W / 2, H / 2 + 150, 'TOCCA PER CONTINUARE', 7, '#f08a24');
     g.add(go); this.tweens.add({ targets: go, alpha: 0.3, duration: 450, yoyo: true, repeat: -1 });
     g.setAlpha(0).setY(30);
@@ -1392,6 +1522,6 @@ export class MiniUniqlo extends Phaser.Scene {
     this.musicOff();
     if (this.standalone) { this.scene.start('Menu'); return; }
     this.scene.stop();
-    this.scene.resume('Level', { mini: 'uniqlo', win: this.win_ });
+    this.scene.resume('Level', { mini: 'uniqlo', win: this.win_, tier: this.tier_ });
   }
 }

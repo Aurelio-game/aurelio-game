@@ -462,7 +462,9 @@ export const HASHIMURI = {
 // su Aurelio per il resto della partita (+ punti). Le battute segnate "prov." sono provvisorie (da confermare con Sergio).
 export const UNIQLO = {
   appearAfterMs: 6000,   // nel livello: dopo il ritorno dal 3° amico
-  points: 300,           // vinto
+  points: 300,           // vinto (occhiali da sole)
+  tiers: [5, 7, 8],      // acquisti salvati per: occhiali da sole / occhiali d'oro / abbraccio di Antonio
+  tierPoints: [300, 450, 600],
   winItems: 5,           // acquisti da salvare (su 8: 5 in mano ad Antonio + 3 persi per strada) per vincere
   corteo: {              // invasione del livello (ms dall'inizio dell'evento)
     soundAt: 0, walkersAt: 1200, flagsAt: 3000, denseAt: 4500,
@@ -472,15 +474,19 @@ export const UNIQLO = {
   },
   // mini-gioco
   scroll: 105,           // velocità della strada (px/s)
+  pace: [1, 1, 1.18, 1.38],   // la strada accelera nelle tre fasi (0-20 s, 20-40 s, dopo 40 s di copione)
+  squeeze: 0.45,         // dalla 2a fase: probabilità che un gruppo arrivi con le transenne dall'altro lato (strada stretta)
+  thief: { delay: 250, roadDelay: 700, margin: 14 },   // il maranza arriva sull'acquisto quando è a 'margin' px sopra Aurelio   // maranza ladri: partono dal bordo verso l'acquisto per terra
+  distract: { reach: 34, maxMs: 3200 },   // Antonio davanti alla vetrina: vai a prenderlo entro ~3 s
   aurY: 300, antY: 354,  // Aurelio davanti, Antonio un passo dietro
   aurSpeed: 260,
   followDelayMs: 380,    // Antonio segue Aurelio con un po' di ritardo
   antSpeed: 210,
   // livello centro sociale (0-100): sale SOLO con i manifestanti innocui, non con il caos vero
   // a metà barra (tremble) gli scivola un acquisto, al 100% ne lancia due; per tremare di nuovo deve scendere sotto rearm
-  meter: { near: 52, rate: 34, decay: 8, tremble: 50, rearm: 35, panicDrop: 40, ragazza: 45, tocco: 30, silvio: -60 },
+  meter: { near: 58, rate: 40, decay: 8, tremble: 50, rearm: 35, panicDrop: 40, ragazza: 45, tocco: 30, silvio: -60 },
   // copione (ms di "storia": durante le gag il tempo rallenta)
-  script: { tutorial: 1500, road1: 6000, road2: 21000, road3: 39500, lollo1: 10000, ragazza: 16000, tocco: 25000, lollo2: 31500, silvio: 37500, bidone: 43500, lollo3: 50000, fine: 56000 },
+  script: { tutorial: 1500, road1: 6000, road2: 21000, road3: 39500, distrai1: 19000, distrai2: 34500, distrai3: 46500, lollo1: 10000, ragazza: 16000, tocco: 25000, lollo2: 31500, silvio: 37500, bidone: 43500, lollo3: 50000, fine: 56000 },
   lines: {
     sgradevole: 'SGRADEVOLE.',
     poliziotto: 'SIGNORE,\nVADA A SINISTRA!',
@@ -498,6 +504,11 @@ export const UNIQLO = {
     cop: 'INDIETRO!\nINDIETRO!',          // prov.
     lollo2: 'LE MIE AIRPODS!\nMA CHE #@!%&...',
     lollo3: 'MI DICE CHE SONO\nANCORA QUA!',
-    fine: 'STO DA DIO!'
+    fine: 'STO DA DIO!',
+    affare: 'GUARDA CHE\nAFFARE!',
+    andiamo: 'ANTONIO,\nANDIAMO!',     // prov.
+    aspetta: 'ASPETTAMI!',             // prov.
+    rubato: ['SGRADEVOLE!', 'BRUTTO GESTO', 'LORDI'],   // quando un maranza gli ruba un acquisto
+    abbraccio: 'ABBRACCIO!'           // prov.
   }
 };
