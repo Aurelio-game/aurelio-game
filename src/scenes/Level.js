@@ -553,7 +553,7 @@ export class Level extends Phaser.Scene {
   onMiniDone(res) {
     this.targetX = null;
     // epilogo dell'Hashimuri finito: si va al Finale
-    if (res?.mini === 'hashimuri' && res.epilogo) { this.scene.start('Finale', { score: this.score() }); return; }
+    if (res?.mini === 'hashimuri' && res.epilogo) { this.scene.start('Finale', { score: this.score(), cool: this.cool }); return; }
     // pulisce gli ostacoli vicini ad Aurelio per non farlo colpire appena torna
     for (const it of [...this.items.getChildren()]) if (it.y > H / 2 && it.kind !== 'friend') it.destroy();
     this.hurtMs = 1200;
@@ -684,7 +684,7 @@ export class Level extends Phaser.Scene {
     this.floatText(W / 2, H / 2, 'TUTTI BATTUTI!', '#f4d03f');
     // Hashimuri non consegnato (mai preso o perso): prima del Finale c'è l'epilogo con Carlos
     if (this.hashi !== 'done') { this.time.delayedCall(1500, () => this.abduct(true)); return; }
-    this.time.delayedCall(1500, () => this.scene.start('Finale', { score: this.score() }));
+    this.time.delayedCall(1500, () => this.scene.start('Finale', { score: this.score(), cool: this.cool }));
   }
 
   // ---------- Hashimuri (Carlos) ----------

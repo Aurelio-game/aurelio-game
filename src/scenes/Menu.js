@@ -59,6 +59,7 @@ export class Menu extends Phaser.Scene {
     if (mini === 'hashimuri') { this.scene.start('MiniHashimuri', { standalone: true }); return; }
     if (mini === 'epilogo') { this.scene.start('MiniHashimuri', { standalone: true, epilogo: true }); return; }
     if (mini === 'uniqlo') { this.scene.start('MiniUniqlo', { standalone: true }); return; }
+    if (mini === 'finale') { this.scene.start('Finale', { score: 0, cool: true }); return; }   // scena finale in discoteca
     if (mini === 'corteo') { this.scene.start('Level', { testCorteo: true }); return; }   // 3 amici già battuti: arriva il corteo
     if (mini === 'solodieci' || mini === 'sergio') { this.scene.start('MiniSoloDieci', { standalone: true }); return; }
     this.scene.start('Level', {});
